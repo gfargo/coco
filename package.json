@@ -140,7 +140,7 @@
     "rollup-plugin-preserve-shebangs": "^0.2.0",
     "rollup-plugin-typescript2": "^0.37.0",
     "rollup-plugin-visualizer": "^7.1.2",
-    "string-width": "8.2.1",
+    "string-width": "9.0.0",
     "tree-sitter-typescript": "^0.23.2",
     "ts-jest": "^29.1.0",
     "ts-json-schema-generator": "^2.9.0",
