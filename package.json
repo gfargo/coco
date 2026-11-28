@@ -152,7 +152,7 @@
     "@commitlint/core": "^21.2.4",
     "@inquirer/prompts": "8.7.5",
     "@langchain/anthropic": "^1.5.11",
-    "@langchain/aws": "^1.3.9",
+    "@langchain/aws": "^1.4.5",
     "@langchain/classic": "1.0.32",
     "@langchain/core": "^1.1.34",
     "@langchain/google-genai": "^2.1.31",
