@@ -142,7 +142,7 @@
     "rollup-plugin-visualizer": "^7.1.2",
     "string-width": "8.2.1",
     "tree-sitter-typescript": "^0.23.2",
-    "ts-jest": "^29.1.0",
+    "ts-jest": "^29.4.15",
     "ts-json-schema-generator": "^2.9.0",
     "ts-node": "^10.9.1",
     "tsx": "^4.23.15",
