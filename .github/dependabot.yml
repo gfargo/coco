@@ -9,3 +9,7 @@ updates:
       - dependency-name: "p-queue"
       - dependency-name: "ora"
       - dependency-name: "chalk"
+      # string-width is a test oracle for cellWidth and must track the major
+      # Ink depends on (see #2178); bump it together with Ink, not on its own.
+      - dependency-name: "string-width"
+        update-types: ["version-update:semver-major"]
