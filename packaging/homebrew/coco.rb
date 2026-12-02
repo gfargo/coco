@@ -17,8 +17,8 @@ require "language/node"
 class Coco < Formula
   desc "AI-powered git assistant: commits, changelogs, reviews, and a terminal workstation"
   homepage "https://coco.griffen.codes"
-  url "https://registry.npmjs.org/git-coco/-/git-coco-0.87.0.tgz"
-  sha256 "0db09c65cc472b550c98ff4609bfcfc8f8a763435aa58a44e753c6cf3f0d165e"
+  url "https://registry.npmjs.org/git-coco/-/git-coco-0.95.0.tgz"
+  sha256 "737312546aeaba52e34c23c77518714ded3338663e272c7c2b97877d6dd61c2e"
   license "MIT"
 
   depends_on "node"
