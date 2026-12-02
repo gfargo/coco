@@ -284,7 +284,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -295,7 +294,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -306,7 +304,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -317,7 +314,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -328,7 +324,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -339,7 +334,6 @@ exports[`renderWorkspaceApp snapshots PR counts in the status cell when gh is au
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -797,7 +791,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -808,7 +801,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -819,7 +811,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -830,7 +821,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -841,7 +831,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -852,7 +841,6 @@ exports[`renderWorkspaceApp snapshots a committed filter (focus back to list) 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -1218,7 +1206,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -1229,7 +1216,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -1240,7 +1226,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -1251,7 +1236,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -1262,7 +1246,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -1273,7 +1256,6 @@ exports[`renderWorkspaceApp snapshots a gh-unauthenticated state dimming the PRs
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -1610,7 +1592,6 @@ exports[`renderWorkspaceApp snapshots a narrow terminal (80 columns) so column-b
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -1621,7 +1602,6 @@ exports[`renderWorkspaceApp snapshots a narrow terminal (80 columns) so column-b
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -1632,7 +1612,6 @@ exports[`renderWorkspaceApp snapshots a narrow terminal (80 columns) so column-b
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -1643,7 +1622,6 @@ exports[`renderWorkspaceApp snapshots a narrow terminal (80 columns) so column-b
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -1654,7 +1632,6 @@ exports[`renderWorkspaceApp snapshots a narrow terminal (80 columns) so column-b
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -2086,7 +2063,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -2097,7 +2073,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -2108,7 +2083,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -2119,7 +2093,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -2130,7 +2103,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -2141,7 +2113,6 @@ exports[`renderWorkspaceApp snapshots a status banner from the workflow layer 1`
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -2479,7 +2450,6 @@ exports[`renderWorkspaceApp snapshots a very narrow terminal (60 columns) — pa
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -2490,7 +2460,6 @@ exports[`renderWorkspaceApp snapshots a very narrow terminal (60 columns) — pa
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -2501,7 +2470,6 @@ exports[`renderWorkspaceApp snapshots a very narrow terminal (60 columns) — pa
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -2512,7 +2480,6 @@ exports[`renderWorkspaceApp snapshots a very narrow terminal (60 columns) — pa
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -2930,7 +2897,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -2941,7 +2907,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -2952,7 +2917,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -2963,7 +2927,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -2974,7 +2937,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -2985,7 +2947,6 @@ exports[`renderWorkspaceApp snapshots a wide terminal (200 columns) — columns 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -3432,7 +3393,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -3443,7 +3403,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -3454,7 +3413,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -3465,7 +3423,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -3476,7 +3433,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -3487,7 +3443,6 @@ exports[`renderWorkspaceApp snapshots an empty discovery (no repos, loading fals
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -3839,7 +3794,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -3850,7 +3804,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -3861,7 +3814,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -3872,7 +3824,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -3883,7 +3834,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -3894,7 +3844,6 @@ exports[`renderWorkspaceApp snapshots filter focus with a draft showing in the h
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -4350,7 +4299,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -4361,7 +4309,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -4372,7 +4319,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -4383,7 +4329,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -4394,7 +4339,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -4405,7 +4349,6 @@ exports[`renderWorkspaceApp snapshots the add-repo prompt with completions 1`] =
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -4883,7 +4826,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -4894,7 +4836,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -4905,7 +4846,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -4916,7 +4856,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -4927,7 +4866,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -4938,7 +4876,6 @@ exports[`renderWorkspaceApp snapshots the behind tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -5300,7 +5237,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -5311,7 +5247,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -5322,7 +5257,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -5333,7 +5267,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -5344,7 +5277,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -5355,7 +5287,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the URL field 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -5836,7 +5767,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -5847,7 +5777,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -5858,7 +5787,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -5869,7 +5797,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -5880,7 +5807,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -5891,7 +5817,6 @@ exports[`renderWorkspaceApp snapshots the clone prompt on the destination field 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -6377,7 +6302,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -6388,7 +6312,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -6399,7 +6322,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -6410,7 +6332,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -6421,7 +6342,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -6432,7 +6352,6 @@ exports[`renderWorkspaceApp snapshots the confirm-delete prompt for a known repo
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -6910,7 +6829,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -6921,7 +6839,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -6932,7 +6849,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -6943,7 +6859,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -6954,7 +6869,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -6965,7 +6879,6 @@ exports[`renderWorkspaceApp snapshots the dirty tab 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -7327,7 +7240,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -7338,7 +7250,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -7349,7 +7260,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -7360,7 +7270,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -7371,7 +7280,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -7382,7 +7290,6 @@ exports[`renderWorkspaceApp snapshots the first-run onboarding banner 1`] = `
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -8630,7 +8537,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -8641,7 +8547,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -8652,7 +8557,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -8663,7 +8567,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -8674,7 +8577,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -8685,7 +8587,6 @@ exports[`renderWorkspaceApp snapshots the loading placeholder when discovery is 
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>
@@ -9031,7 +8932,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             REPO
           </Text>
@@ -9042,7 +8942,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             BRANCH
           </Text>
@@ -9053,7 +8952,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             STATUS
           </Text>
@@ -9064,7 +8962,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             LAST
           </Text>
@@ -9075,7 +8972,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             SUBJECT
           </Text>
@@ -9086,7 +8982,6 @@ exports[`renderWorkspaceApp snapshots the populated workspace with the default t
         >
           <Text
             color="gray"
-            dimColor={true}
           >
             PATH
           </Text>

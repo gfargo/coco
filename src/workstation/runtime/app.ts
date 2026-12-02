@@ -55,6 +55,8 @@
  *     every text decoration is dropped.
  */
 
+import { en } from '../../lib/i18n/en'
+import { t } from '../../lib/i18n/t'
 import type * as ReactTypes from 'react'
 import { blameCacheKey } from '../../git/blameData'
 import { saveThemePreset } from '../chrome/themePersistence'
@@ -176,8 +178,8 @@ export function LogInkApp(deps: LogInkComponentDeps): ReactTypes.ReactElement {
   // overlay and writes the seen-marker; the input handler calls it on the
   // first keystroke.
   const {showOnboarding, dismissOnboarding, showOnboardingOverlay} = useOnboarding(React)
-  const [state, setState] = React.useState<LogInkState>(() =>
-    createLogInkState(rows, {
+  const [state, setState] = React.useState<LogInkState>(() => {
+    const initial = createLogInkState(rows, {
       activeView: initialView,
       // Boot loader is in flight whenever the caller passed
       // `loadRows`, regardless of whether `rows` was empty or
@@ -187,7 +189,16 @@ export function LogInkApp(deps: LogInkComponentDeps): ReactTypes.ReactElement {
       // immediately while the chrome still flags the refresh.
       bootLoading: Boolean(loadRows),
     })
-  )
+    // A hex theme swapped for `default` on a 16-color terminal says so once,
+    // instead of the theme setting silently doing nothing.
+    return baseTheme.downgradedFrom
+      ? {
+        ...initial,
+        statusMessage: t(en, 'theme.downgradeNotice', { preset: baseTheme.downgradedFrom }),
+        statusKind: 'info',
+      }
+      : initial
+  })
 
   // Theme state management (gC — live preview + apply), owned by
   // `useThemeState` (#1418 app.ts decomposition). The hook issues the two

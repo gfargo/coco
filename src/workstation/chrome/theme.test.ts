@@ -164,7 +164,7 @@ describe('log Ink theme', () => {
       // the default preset's dark selection (#1a3a4a), rendering the selected
       // row as a dark bar on a light background. The downgrade must keep the
       // requested theme's own (light) selection.
-      const downgraded = createLogInkTheme({ env: { TERM: 'xterm-256color' }, preset: 'one-light' })
+      const downgraded = createLogInkTheme({ env: { TERM: 'xterm' }, preset: 'one-light' })
       expect(downgraded.colors.accent).toBe('cyan') // syntax still downgrades…
       expect(downgraded.colors.selection).toBe('#e5e5e6') // …but the selection stays light
       const truecolor = createLogInkTheme({ env: { COLORTERM: 'truecolor' }, preset: 'one-light' })
@@ -174,6 +174,49 @@ describe('log Ink theme', () => {
     it('preserves a dark preset selection through the downgrade too', () => {
       const downgraded = createLogInkTheme({ env: { TERM: 'xterm' }, preset: 'catppuccin' })
       expect(downgraded.colors.selection).toBe('#45475a')
+    })
+
+    it('keeps the chosen hex theme on a 256-color terminal', () => {
+      // TERM=xterm-256color without COLORTERM is the usual SSH / tmux env.
+      // 256 colors approximate hex closely; downgrading there discarded the
+      // user's theme for most of them.
+      const theme = createLogInkTheme({ env: { TERM: 'xterm-256color' }, preset: 'catppuccin' })
+      expect(theme.colors.accent).toBe(THEME_PRESET_COLORS.catppuccin.accent)
+      expect(theme.downgradedFrom).toBeUndefined()
+    })
+
+    it('records which preset was downgraded so the runtime can say so', () => {
+      expect(createLogInkTheme({ env: { TERM: 'xterm' }, preset: 'nord' }).downgradedFrom).toBe('nord')
+      // Nothing to report for ANSI-native presets or truecolor terminals.
+      expect(createLogInkTheme({ env: { TERM: 'xterm' }, preset: 'default' }).downgradedFrom).toBeUndefined()
+      expect(createLogInkTheme({ env: { COLORTERM: 'truecolor' }, preset: 'nord' }).downgradedFrom).toBeUndefined()
+    })
+
+    it('keeps a hex theme on 16 colors when COCO_TRUECOLOR=1 or forceTruecolor is set', () => {
+      const viaEnv = createLogInkTheme({ env: { TERM: 'xterm', COCO_TRUECOLOR: '1' }, preset: 'nord' })
+      expect(viaEnv.colors.accent).toBe(THEME_PRESET_COLORS.nord.accent)
+      expect(viaEnv.downgradedFrom).toBeUndefined()
+      const viaConfig = createLogInkTheme({ env: { TERM: 'xterm' }, preset: 'nord', forceTruecolor: true })
+      expect(viaConfig.colors.accent).toBe(THEME_PRESET_COLORS.nord.accent)
+      // An explicit `false` in config beats the env var.
+      const off = createLogInkTheme({ env: { TERM: 'xterm', COCO_TRUECOLOR: '1' }, preset: 'nord', forceTruecolor: false })
+      expect(off.downgradedFrom).toBe('nord')
+    })
+  })
+
+  describe('mono color level', () => {
+    it.each([
+      ['TERM=dumb', { TERM: 'dumb' }],
+      ['FORCE_COLOR=0', { FORCE_COLOR: '0', COLORTERM: 'truecolor' }],
+    ])('turns color off for %s', (_label, env) => {
+      // Only NO_COLOR used to switch color off; these two still got escapes.
+      const theme = createLogInkTheme({ env, preset: 'catppuccin' })
+      expect(theme.noColor).toBe(true)
+      expect(theme.colors).toEqual({})
+    })
+
+    it('still lets an explicit noColor: false win', () => {
+      expect(createLogInkTheme({ env: { TERM: 'dumb' }, noColor: false }).noColor).toBe(false)
     })
   })
 

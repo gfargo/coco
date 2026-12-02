@@ -434,7 +434,9 @@ function renderColumnHeader(
       },
       React.createElement(
         Text,
-        { dimColor: true, color: theme.noColor ? undefined : theme.colors.muted },
+        // One reduction, not two: muted when there is color, dim when there
+        // isn't. Muted + dim together fell below readable contrast.
+        theme.noColor ? { dimColor: true } : { color: theme.colors.muted },
         header.label
       )
     )

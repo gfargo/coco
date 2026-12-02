@@ -10,17 +10,105 @@ exports[`renderFooter structural snapshot — default no-status footer 1`] = `
     flexDirection="row"
     justifyContent="space-between"
   >
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      ↑/↓ move   enter diff   / search   c/R/Z/i mutate   f fixup   B/gT new   g? more
+    <Text>
+      <Text>
+        ↑/↓
+      </Text>
+      <Text
+        color="gray"
+      >
+         move   
+      </Text>
+      <Text>
+        enter
+      </Text>
+      <Text
+        color="gray"
+      >
+         diff   
+      </Text>
+      <Text>
+        /
+      </Text>
+      <Text
+        color="gray"
+      >
+         search   
+      </Text>
+      <Text>
+        c/R/Z/i
+      </Text>
+      <Text
+        color="gray"
+      >
+         mutate   
+      </Text>
+      <Text>
+        f
+      </Text>
+      <Text
+        color="gray"
+      >
+         fixup   
+      </Text>
+      <Text>
+        B/gT
+      </Text>
+      <Text
+        color="gray"
+      >
+         new   
+      </Text>
+      <Text>
+        g?
+      </Text>
+      <Text
+        color="gray"
+      >
+         more
+      </Text>
     </Text>
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      g jump · &lt; back · ? help · : cmds · q quit
+    <Text>
+      <Text>
+        g
+      </Text>
+      <Text
+        color="gray"
+      >
+         jump · 
+      </Text>
+      <Text>
+        &lt;
+      </Text>
+      <Text
+        color="gray"
+      >
+         back · 
+      </Text>
+      <Text>
+        ?
+      </Text>
+      <Text
+        color="gray"
+      >
+         help · 
+      </Text>
+      <Text>
+        :
+      </Text>
+      <Text
+        color="gray"
+      >
+         cmds · 
+      </Text>
+      <Text>
+        q
+      </Text>
+      <Text
+        color="gray"
+      >
+         quit
+      </Text>
     </Text>
   </Box>
   <Text
@@ -40,17 +128,105 @@ exports[`renderFooter structural snapshot — error keeps hints visible on row 1
     flexDirection="row"
     justifyContent="space-between"
   >
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      ↑/↓ move   enter diff   / search   c/R/Z/i mutate   f fixup   B/gT new   g? more
+    <Text>
+      <Text>
+        ↑/↓
+      </Text>
+      <Text
+        color="gray"
+      >
+         move   
+      </Text>
+      <Text>
+        enter
+      </Text>
+      <Text
+        color="gray"
+      >
+         diff   
+      </Text>
+      <Text>
+        /
+      </Text>
+      <Text
+        color="gray"
+      >
+         search   
+      </Text>
+      <Text>
+        c/R/Z/i
+      </Text>
+      <Text
+        color="gray"
+      >
+         mutate   
+      </Text>
+      <Text>
+        f
+      </Text>
+      <Text
+        color="gray"
+      >
+         fixup   
+      </Text>
+      <Text>
+        B/gT
+      </Text>
+      <Text
+        color="gray"
+      >
+         new   
+      </Text>
+      <Text>
+        g?
+      </Text>
+      <Text
+        color="gray"
+      >
+         more
+      </Text>
     </Text>
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      g jump · &lt; back · ? help · : cmds · q quit
+    <Text>
+      <Text>
+        g
+      </Text>
+      <Text
+        color="gray"
+      >
+         jump · 
+      </Text>
+      <Text>
+        &lt;
+      </Text>
+      <Text
+        color="gray"
+      >
+         back · 
+      </Text>
+      <Text>
+        ?
+      </Text>
+      <Text
+        color="gray"
+      >
+         help · 
+      </Text>
+      <Text>
+        :
+      </Text>
+      <Text
+        color="gray"
+      >
+         cmds · 
+      </Text>
+      <Text>
+        q
+      </Text>
+      <Text
+        color="gray"
+      >
+         quit
+      </Text>
     </Text>
   </Box>
   <Text
@@ -73,17 +249,105 @@ exports[`renderFooter structural snapshot — loading status on row 2 1`] = `
     flexDirection="row"
     justifyContent="space-between"
   >
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      ↑/↓ move   enter diff   / search   c/R/Z/i mutate   f fixup   B/gT new   g? more
+    <Text>
+      <Text>
+        ↑/↓
+      </Text>
+      <Text
+        color="gray"
+      >
+         move   
+      </Text>
+      <Text>
+        enter
+      </Text>
+      <Text
+        color="gray"
+      >
+         diff   
+      </Text>
+      <Text>
+        /
+      </Text>
+      <Text
+        color="gray"
+      >
+         search   
+      </Text>
+      <Text>
+        c/R/Z/i
+      </Text>
+      <Text
+        color="gray"
+      >
+         mutate   
+      </Text>
+      <Text>
+        f
+      </Text>
+      <Text
+        color="gray"
+      >
+         fixup   
+      </Text>
+      <Text>
+        B/gT
+      </Text>
+      <Text
+        color="gray"
+      >
+         new   
+      </Text>
+      <Text>
+        g?
+      </Text>
+      <Text
+        color="gray"
+      >
+         more
+      </Text>
     </Text>
-    <Text
-      color="gray"
-      dimColor={true}
-    >
-      g jump · &lt; back · ? help · : cmds · q quit
+    <Text>
+      <Text>
+        g
+      </Text>
+      <Text
+        color="gray"
+      >
+         jump · 
+      </Text>
+      <Text>
+        &lt;
+      </Text>
+      <Text
+        color="gray"
+      >
+         back · 
+      </Text>
+      <Text>
+        ?
+      </Text>
+      <Text
+        color="gray"
+      >
+         help · 
+      </Text>
+      <Text>
+        :
+      </Text>
+      <Text
+        color="gray"
+      >
+         cmds · 
+      </Text>
+      <Text>
+        q
+      </Text>
+      <Text
+        color="gray"
+      >
+         quit
+      </Text>
     </Text>
   </Box>
   <Text

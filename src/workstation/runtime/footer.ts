@@ -58,6 +58,43 @@ import { getLogInkFooterHints } from '../../workstation/runtime/inkKeymap'
 import type { LogInkState } from '../../workstation/runtime/inkViewModel'
 import type { LogInkComponents, LogInkContext } from './types'
 
+const CONTEXTUAL_SEPARATOR = '   '
+const GLOBAL_SEPARATOR = ' · '
+
+/**
+ * Split a fitted hint cluster into styled spans: each hint's key (the text
+ * before its first space) in the terminal's default foreground, its label
+ * and the separators in `muted`. The whole band used to be muted AND dim,
+ * which stacked two reductions and fell below readable contrast on most
+ * presets (nord measured 1.69:1). Keys carry the information the eye scans
+ * for, so they get full contrast; labels recede one step, not two.
+ *
+ * Splitting happens after width fitting, so a cluster that was truncated
+ * mid-hint still renders: the cut hint just has a shorter label.
+ */
+function hintSpans(
+  h: typeof ReactTypes.createElement,
+  Text: LogInkComponents['Text'],
+  text: string,
+  separator: string,
+  theme: LogInkTheme,
+  keyPrefix: string
+): ReactTypes.ReactNode[] {
+  if (!text) return []
+  const muted = theme.colors.muted
+  const hints = text.split(separator)
+  const spans: ReactTypes.ReactNode[] = []
+  hints.forEach((hint, index) => {
+    const space = hint.indexOf(' ')
+    const key = space === -1 ? hint : hint.slice(0, space)
+    // The separator rides on the label span so each hint is two spans.
+    const tail = `${space === -1 ? '' : hint.slice(space)}${index < hints.length - 1 ? separator : ''}`
+    spans.push(h(Text, { key: `${keyPrefix}k${index}` }, key))
+    if (tail) spans.push(h(Text, { key: `${keyPrefix}l${index}`, color: muted }, tail))
+  })
+  return spans
+}
+
 export function renderFooter(
   h: typeof ReactTypes.createElement,
   components: LogInkComponents,
@@ -199,9 +236,9 @@ export function renderFooter(
   // is discoverable instead of silent.
   const moreHint = t(en, 'keymap.footer.gMore')
   const withMore = (contextual: string[], more: boolean) =>
-    (more ? [...contextual, moreHint] : contextual).join('   ')
+    (more ? [...contextual, moreHint] : contextual).join(CONTEXTUAL_SEPARATOR)
   let hintsText = withMore(hints.contextual, Boolean(hints.more))
-  let globalText = hints.global.join(' · ')
+  let globalText = hints.global.join(GLOBAL_SEPARATOR)
   if (width !== undefined) {
     // paddingX eats 2 cells; keep a minimum 2-cell space-between gap.
     const budget = Math.max(20, width - 2)
@@ -212,7 +249,7 @@ export function renderFooter(
     const fits = (text: string) => cellWidth(text) + gap + cellWidth(globalText) <= budget
     const contextual = [...hints.contextual]
     let dropped = Boolean(hints.more)
-    while (contextual.length > 0 && !fits(contextual.join('   '))) {
+    while (contextual.length > 0 && !fits(contextual.join(CONTEXTUAL_SEPARATOR))) {
       contextual.pop()
       dropped = true
     }
@@ -230,8 +267,8 @@ export function renderFooter(
     // to opposite edges so the eye can scan each cluster as one
     // block instead of hunting through a single concatenated line.
     h(Box, { flexDirection: 'row', justifyContent: 'space-between' },
-      h(Text, { color: theme.colors.muted, dimColor: true }, hintsText),
-      h(Text, { color: theme.colors.muted, dimColor: true }, globalText)
+      h(Text, {}, ...hintSpans(h, Text, hintsText, CONTEXTUAL_SEPARATOR, theme, 'c')),
+      h(Text, {}, ...hintSpans(h, Text, globalText, GLOBAL_SEPARATOR, theme, 'g'))
     ),
     // Row 2: status / loading / idle tip / error. Empty Text keeps
     // the row reserved when nothing's set so the surrounding layout

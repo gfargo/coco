@@ -38,6 +38,13 @@ const Box = ((props: StubProps) =>
 // test bodies readable without scattering `as any` casts everywhere.
 type Node = { props: StubProps & { children?: Node | Node[] } }
 const asNode = (value: unknown): Node => value as Node
+// Flatten a hint cluster's styled spans back to its plain text.
+const plainText = (value: unknown): string => {
+  if (value === null || value === undefined || typeof value === 'boolean') return ''
+  if (typeof value === 'string' || typeof value === 'number') return String(value)
+  if (Array.isArray(value)) return value.map(plainText).join('')
+  return plainText((value as Node).props.children)
+}
 const childAt = (node: Node, index: number): Node => {
   const children = node.props.children
   if (!Array.isArray(children)) {
@@ -232,17 +239,21 @@ describe('renderFooter', () => {
     expect(row1.props.justifyContent).toBe('space-between')
     const contextual = childAt(row1, 0)
     const global = childAt(row1, 1)
-    // Both clusters get the same muted treatment so neither steals
-    // attention from the status row below.
-    expect(contextual.props.dimColor).toBe(true)
-    expect(global.props.dimColor).toBe(true)
+    // No dim on either cluster: muted + dim stacked two reductions and
+    // fell below readable contrast. Keys render in the default foreground
+    // and labels in muted.
+    expect(contextual.props.dimColor).toBeUndefined()
+    expect(global.props.dimColor).toBeUndefined()
+    const spans = contextual.props.children as unknown as Node[]
+    expect(spans[0].props.color).toBeUndefined() // first hint's key
+    expect(spans[1].props.color).toBeDefined() // its label, muted
   })
 
   describe('undo stack hint (OSS-1606)', () => {
     it('is absent from the global cluster when the undo stack is empty', () => {
       const tree = asNode(render(makeState({ undoStack: [] })))
       const global = childAt(childAt(tree, 0), 1)
-      expect(String(global.props.children)).not.toContain('gu undo')
+      expect(plainText(global)).not.toContain('gu undo')
     })
 
     it('surfaces "gu undo (N)" in the global cluster once entries are pushed', () => {
@@ -253,7 +264,7 @@ describe('renderFooter', () => {
         ],
       })))
       const global = childAt(childAt(tree, 0), 1)
-      expect(String(global.props.children)).toContain('gu undo (2)')
+      expect(plainText(global)).toContain('gu undo (2)')
     })
   })
 
@@ -270,34 +281,38 @@ describe('renderFooter', () => {
           createLogInkTheme({ noColor: false }),
           undefined,
           0,
-          true
+          true,
+          // The runtime always passes the width; 80 is the single-pane floor.
+          80
         )
       )
     const contextualText = (tree: Node): string => {
       const contextual = childAt(childAt(tree, 0), 0)
-      return String(contextual.props.children)
+      return plainText(contextual)
     }
     const globalText = (tree: Node): string => {
       const global = childAt(childAt(tree, 0), 1)
-      return String(global.props.children)
+      return plainText(global)
     }
 
-    it('prepends the switcher with the focused pane bracketed', () => {
-      // Default focus is the commit list ('commits') → main is active.
-      expect(contextualText(renderSinglePane(makeState()))).toContain('tab: sidebar [main] inspector')
-      expect(contextualText(renderSinglePane(makeState({ focus: 'sidebar' })))).toContain('tab: [sidebar] main inspector')
-      expect(contextualText(renderSinglePane(makeState({ focus: 'detail' })))).toContain('tab: sidebar main [inspector]')
+    it('prepends a switcher naming the pane Tab moves to', () => {
+      // Tab cycles sidebar → main → inspector → sidebar. The old
+      // `tab: sidebar [main] inspector` strip cost ~29 cells of an 80-cell
+      // row and crowded out every action hint.
+      expect(contextualText(renderSinglePane(makeState()))).toMatch(/^tab → inspector/)
+      expect(contextualText(renderSinglePane(makeState({ focus: 'sidebar' })))).toMatch(/^tab → main/)
+      expect(contextualText(renderSinglePane(makeState({ focus: 'detail' })))).toMatch(/^tab → sidebar/)
     })
 
     it('omits the switcher when not in single-pane mode', () => {
       const tree = asNode(render(makeState()))
-      expect(contextualText(tree)).not.toContain('tab:')
+      expect(contextualText(tree)).not.toContain('tab →')
     })
 
     it('omits the switcher while an overlay owns the footer', () => {
       // The help overlay returns its own bindings; the switcher would
       // be misleading since Tab moves help focus, not the pane.
-      expect(contextualText(renderSinglePane(makeState({ showHelp: true })))).not.toContain('tab:')
+      expect(contextualText(renderSinglePane(makeState({ showHelp: true })))).not.toContain('tab →')
     })
 
     // #1135 v2 — peek discoverability + the in-peek snap-back affordance.
@@ -322,7 +337,7 @@ describe('renderFooter', () => {
       const text = contextualText(renderSinglePane(peeking))
       expect(text).toContain('v/esc → main')
       // Mid-glance: the switcher / peek-open hint step aside.
-      expect(text).not.toContain('tab:')
+      expect(text).not.toContain('tab →')
       expect(text).not.toContain('v peek')
     })
 
@@ -355,16 +370,19 @@ describe('renderFooter', () => {
         // single-width, so string length is a faithful column proxy here.
         expect(ctx.length + glob.length + 2 + 1).toBeLessThanOrEqual(FLOOR)
         // …and the orientation anchor is never the thing that gets cut.
-        expect(ctx).toContain(overrides.peekReturnFocus ? 'v/esc → main' : 'tab:')
+        expect(ctx).toContain(overrides.peekReturnFocus ? 'v/esc → main' : 'tab →')
       }
     })
 
-    it('keeps only the leading per-view hint in single-pane', () => {
-      // Full three-pane history footer leads with `↑/↓ move`, `enter
-      // diff`, … — single-pane keeps the first and drops the tail.
-      const text = contextualText(renderSinglePane(makeState()))
-      expect(text).toContain('↑/↓ move')
-      expect(text).not.toContain('enter diff')
+    it('keeps the view\'s action hints at 80 columns', () => {
+      // Pre-fix single-pane kept one per-view hint (`↑/↓ move`), so at 80
+      // columns no view showed a single action. The leading hints now
+      // survive, and the width fit drops the optional peek hint first.
+      const history = contextualText(renderSinglePane(makeState()))
+      expect(history).toContain('↑/↓ move')
+      expect(history).toContain('enter diff')
+      const status = contextualText(renderSinglePane(makeState({ activeView: 'status' })))
+      expect(status.split('   ').length).toBeGreaterThanOrEqual(3)
     })
   })
 
@@ -391,8 +409,8 @@ describe('renderFooter', () => {
     const rowText = (tree: Node): { ctx: string; glob: string } => {
       const row1 = childAt(tree, 0)
       return {
-        ctx: String(childAt(row1, 0).props.children),
-        glob: String(childAt(row1, 1).props.children),
+        ctx: plainText(childAt(row1, 0)),
+        glob: plainText(childAt(row1, 1)),
       }
     }
     // The width-heaviest hint states from the audit captures.
@@ -451,7 +469,7 @@ describe('renderFooter', () => {
         )
       )
     const contextualText = (tree: Node): string => {
-      return String(childAt(childAt(tree, 0), 0).props.children)
+      return plainText(childAt(childAt(tree, 0), 0))
     }
 
     it('includes M merge, Z reset, and S sync in the branches view contextual hints', () => {
@@ -478,7 +496,7 @@ describe('renderFooter', () => {
     it('fits the branches footer within the 80-column floor', () => {
       const tree = renderBranches(80)
       const ctx = contextualText(tree)
-      const glob = String(childAt(childAt(tree, 0), 1).props.children)
+      const glob = plainText(childAt(childAt(tree, 0), 1))
       // paddingX (2) + minimum space-between gap (>=1)
       expect(ctx.length + glob.length + 2 + 1).toBeLessThanOrEqual(80)
     })
@@ -508,7 +526,7 @@ describe('renderFooter', () => {
     it('fits the branches footer within 120 columns', () => {
       const tree = renderBranches(120)
       const ctx = contextualText(tree)
-      const glob = String(childAt(childAt(tree, 0), 1).props.children)
+      const glob = plainText(childAt(childAt(tree, 0), 1))
       expect(ctx.length + glob.length + 2 + 1).toBeLessThanOrEqual(120)
     })
   })
