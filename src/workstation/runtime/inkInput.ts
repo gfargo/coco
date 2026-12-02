@@ -1487,6 +1487,19 @@ function submitInputPrompt(state: LogInkState): LogInkInputEvent[] {
   ]
 }
 
+/**
+ * Ctrl+<letter> chords the workstation reads on purpose, all inside text
+ * prompts, the filter and overlays: Ctrl+D (submit a multi-line prompt,
+ * half-page in help), Ctrl+U (clear the text), Ctrl+P / Ctrl+N (move in the
+ * palette and pickers). Ctrl+C is handled before anything else.
+ */
+export const MODAL_CTRL_LETTERS: ReadonlySet<string> = new Set(['d', 'u', 'p', 'n'])
+
+/** True for a Ctrl+<letter> keystroke (Ink reports the letter lowercase). */
+export function isCtrlLetter(inputValue: string, key: LogInkInputKey): boolean {
+  return Boolean(key.ctrl) && /^[a-z]$/.test(inputValue)
+}
+
 export function getLogInkInputEvents(
   state: LogInkState,
   inputValue: string,
@@ -1503,6 +1516,16 @@ export function getLogInkInputEvents(
   // letting them fall through to normal handling.
   if (key.ctrl && inputValue === 'c') {
     return resolveQuitEvents(state)
+  }
+
+  // Raw mode delivers Ctrl+<letter> as the plain letter with `ctrl` set, so
+  // without this every Ctrl chord fired the letter's binding: Ctrl+Z opened
+  // the revert / undo confirms, Ctrl+Q quit, Ctrl+S re-sorted, Ctrl+Y
+  // answered a confirm. Ctrl+Z itself is turned into a suspend before it
+  // gets here (useInputHandler). Only the prompt, filter and overlay keys
+  // in MODAL_CTRL_LETTERS pass, and they stop again below the overlays.
+  if (isCtrlLetter(inputValue, key) && !MODAL_CTRL_LETTERS.has(inputValue)) {
+    return []
   }
 
   // Input prompt is the most modal — when active, every keystroke routes
@@ -1562,6 +1585,12 @@ export function getLogInkInputEvents(
   // …), so the user may be mid-typing when one appears. The overlay
   // renders on top; the keyboard must belong to it, not to the text
   // mode underneath.
+  // A choice or confirm answers on plain letters only: Ctrl+N must not pick
+  // option `n`, nor Ctrl+P option `p`.
+  if (isCtrlLetter(inputValue, key) && (state.pendingChoice || state.pendingConfirmationId)) {
+    return []
+  }
+
   if (state.pendingChoice) {
     const option = state.pendingChoice.options.find((opt) => opt.key === inputValue)
     if (option) {
@@ -2078,6 +2107,13 @@ export function getLogInkInputEvents(
   const overlayEvents = handleOverlayInput(state, inputValue, key, context)
   if (overlayEvents) {
     return overlayEvents
+  }
+
+  // Past the prompts, filter and overlays nothing reads a Ctrl+letter, so
+  // the ones MODAL_CTRL_LETTERS let through stop here instead of reaching
+  // the `d` / `u` / `p` / `n` view bindings.
+  if (isCtrlLetter(inputValue, key)) {
+    return []
   }
 
   // #1685 — while a g-chord is armed the footer advertises "esc cancel",

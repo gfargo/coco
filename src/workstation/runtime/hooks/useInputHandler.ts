@@ -54,6 +54,7 @@ import {
     LAYOUT_SINGLE_PANE_BELOW,
 } from '../../chrome/layout'
 import type { LogInkLayout } from '../../chrome/layout'
+import { requestSuspend } from '../../chrome/terminalLifecycle'
 import { parseSgrMouse, resolveMouseDispatch } from '../mouseInput'
 import type { LogInkThemePreset } from '../../chrome/theme'
 import type { CocoConfigScope } from '../configFiles'
@@ -330,6 +331,14 @@ export function useInputHandler(
           dispatch(event.action)
         }
       })
+      return
+    }
+
+    // Ctrl+Z suspends from anywhere, the too-small screen included. Raw mode
+    // turns off the terminal's own SIGTSTP, so the key arrives here as
+    // input; raising the signal runs the lifecycle's suspend path.
+    if (key.ctrl && inputValue === 'z') {
+      requestSuspend()
       return
     }
 
