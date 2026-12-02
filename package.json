@@ -143,7 +143,7 @@
     "string-width": "8.2.1",
     "tree-sitter-typescript": "^0.23.2",
     "ts-jest": "^29.4.15",
-    "ts-json-schema-generator": "^2.9.0",
+    "ts-json-schema-generator": "^2.10.0",
     "ts-node": "^10.9.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
