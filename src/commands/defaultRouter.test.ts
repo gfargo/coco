@@ -5,6 +5,7 @@ import {
   defaultRouteHandler,
   hasCommitFlags,
   legacyCommitOptions,
+  unknownCommandMessage,
   type DefaultRouteArgv,
 } from './defaultRouter'
 import { createLogArgvFromUiArgv } from './ui/handler'
@@ -189,7 +190,7 @@ describe('legacy `--commit`/COCO_DEFAULT=commit route does not force interactive
     jest.clearAllMocks()
   })
 
-  it('invokes commitHandler with interactive: false when routed via COCO_DEFAULT=commit', async () => {
+  it('leaves interactive unset when routed via COCO_DEFAULT=commit, so the configured mode decides', async () => {
     process.env.COCO_DEFAULT = 'commit'
     const logger = new Logger({ silent: true })
 
@@ -197,10 +198,10 @@ describe('legacy `--commit`/COCO_DEFAULT=commit route does not force interactive
 
     expect(commitHandler).toHaveBeenCalledTimes(1)
     const mockCommitHandler = commitHandler as jest.Mock
-    expect(mockCommitHandler.mock.calls[0][0].interactive).toBe(false)
+    expect(mockCommitHandler.mock.calls[0][0].interactive).toBeUndefined()
   })
 
-  it('invokes commitHandler with interactive: false when routed via explicit --commit flag', async () => {
+  it('leaves interactive unset when routed via explicit --commit flag', async () => {
     delete process.env.COCO_DEFAULT
     const logger = new Logger({ silent: true })
 
@@ -208,7 +209,7 @@ describe('legacy `--commit`/COCO_DEFAULT=commit route does not force interactive
 
     expect(commitHandler).toHaveBeenCalledTimes(1)
     const mockCommitHandler = commitHandler as jest.Mock
-    expect(mockCommitHandler.mock.calls[0][0].interactive).toBe(false)
+    expect(mockCommitHandler.mock.calls[0][0].interactive).toBeUndefined()
   })
 
   it('forwards --json to commitHandler instead of dropping it (#1877)', async () => {
@@ -293,5 +294,24 @@ describe('legacy commit flags on bare `coco`', () => {
 
     expect(commitHandler).toHaveBeenCalledTimes(1)
     expect((commitHandler as jest.Mock).mock.calls[0][0].noDiff).toBe(true)
+  })
+})
+
+describe('unknownCommandMessage', () => {
+  const known = ['commit', 'changelog', 'log', 'ui', 'review', 'recap']
+
+  it('returns null for bare `coco`', () => {
+    expect(unknownCommandMessage([], known)).toBeNull()
+    expect(unknownCommandMessage(['$0'], known)).toBeNull()
+  })
+
+  it('suggests the closest command for `coco comit`', () => {
+    expect(unknownCommandMessage(['comit'], known)).toBe('Unknown command: comit. Did you mean `coco commit`?')
+  })
+
+  it('points to --help when nothing is close', () => {
+    expect(unknownCommandMessage(['frobnicate'], known)).toBe(
+      'Unknown command: frobnicate. Run `coco --help` to see the commands.'
+    )
   })
 })

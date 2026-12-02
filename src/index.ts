@@ -31,7 +31,13 @@ import { CacheOptions } from './commands/cache/config'
 import { ChangelogOptions } from './commands/changelog/config'
 import { CommitOptions } from './commands/commit/config'
 import { ConfigOptions as ConfigCmdOptions } from './commands/config/config'
-import { defaultRouteHandler, legacyCommitOptions, type DefaultRouteArgv } from './commands/defaultRouter'
+import {
+  CommandExitError,
+  defaultRouteHandler,
+  legacyCommitOptions,
+  unknownCommandMessage,
+  type DefaultRouteArgv,
+} from './commands/defaultRouter'
 import { DoctorOptions } from './commands/doctor/config'
 import { HooksOptions } from './commands/hooks/config'
 import { InitOptions } from './commands/init/config'
@@ -53,6 +59,7 @@ import * as types from './lib/types'
 import { handleFatalError } from './lib/ui/handleFatalError'
 import { emitVersionJson } from './lib/ui/versionInfo'
 import commandExecutor from './lib/utils/commandExecutor'
+import { exitQuietlyOnBrokenPipe } from './lib/utils/brokenPipe'
 
 const y = yargs()
 
@@ -140,7 +147,19 @@ y.command<DefaultRouteArgv>(
   // `commandExecutor` wraps every command with config loading, error
   // formatting, and exit-code handling. The router is a regular
   // command so it lights up the same plumbing for free.
-  commandExecutor(defaultRouteHandler)
+  commandExecutor<DefaultRouteArgv>(async (argv, logger) => {
+    // A word yargs didn't match lands here as a positional. Fail with a
+    // usage error instead of opening the TUI and exiting 0.
+    const unknown = unknownCommandMessage(argv._, [
+      ...FISH_COMPLETION_SUBCOMMANDS.map(({ name }) => name),
+      'completion',
+    ])
+    if (unknown) {
+      process.stderr.write(`${unknown}\n`)
+      throw new CommandExitError(2, unknown)
+    }
+    await defaultRouteHandler(argv, logger)
+  })
 )
 
 y.command<AgentCommandOptions>(
@@ -420,6 +439,7 @@ import { runPrefetchFromEnv } from './lib/parsers/default/__tree_sitter__/prefet
 
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2)
+  exitQuietlyOnBrokenPipe(process.stdout)
 
   // `coco completion fish` short-circuits before yargs ever parses —
   // yargs' own hidden `completion` command only knows the bash/zsh

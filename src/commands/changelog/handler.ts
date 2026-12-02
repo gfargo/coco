@@ -22,7 +22,7 @@ import { generateAndReviewLoop } from '../../lib/ui/generateAndReviewLoop'
 import { handleMissingApiKey } from '../../lib/ui/handleMissingApiKey'
 import { handleResult } from '../../lib/ui/handleResult'
 import { emitJson, emitJsonError } from '../../lib/ui/emitJson'
-import { LOGO, isInteractive } from '../../lib/ui/helpers'
+import { LOGO, resolveInteractive } from '../../lib/ui/helpers'
 import { logSuccess } from '../../lib/ui/logSuccess'
 import { getDiffForBranch } from '../../lib/simple-git/getDiffForBranch'
 import { fileChangeParser } from '../../lib/parsers/default'
@@ -135,7 +135,7 @@ export async function generateChangelogResult(
   // Mirrors the pattern in recap/handler.ts: never let git/LLM status
   // chrome leak onto stdout in non-interactive mode, since that's the
   // same stream `--json` output (or a redirected `> CHANGELOG.md`) uses.
-  const INTERACTIVE = argv.json ? false : isInteractive(config)
+  const INTERACTIVE = argv.json ? false : resolveInteractive(argv.interactive, config)
   if (!INTERACTIVE) {
     logger.setConfig({ silent: true })
   }
@@ -408,7 +408,7 @@ export const handler: CommandHandler<ChangelogArgv> = async (argv, logger) => {
   // call re-resolves the same (already-current) directory, a no-op.
   applyRepoCwd(argv)
   const config = loadConfig<ChangelogOptions, ChangelogArgv>(argv)
-  const INTERACTIVE = argv.json ? false : isInteractive(config)
+  const INTERACTIVE = argv.json ? false : resolveInteractive(argv.interactive, config)
 
   if (INTERACTIVE) {
     if (!config.hideCocoBanner) {
@@ -436,7 +436,7 @@ export const handler: CommandHandler<ChangelogArgv> = async (argv, logger) => {
   }
 
   const MODE =
-    (INTERACTIVE && 'interactive') || (config.commit && 'interactive') || config?.mode || 'stdout'
+    (INTERACTIVE && 'interactive') || (config.commit && 'interactive') || 'stdout'
 
   await handleResult({
     result: changelogMsg,

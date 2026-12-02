@@ -20,7 +20,7 @@ import { generateAndReviewLoop } from '../../lib/ui/generateAndReviewLoop'
 import { handleMissingApiKey } from '../../lib/ui/handleMissingApiKey'
 import { handleResult } from '../../lib/ui/handleResult'
 import { emitJson } from '../../lib/ui/emitJson'
-import { isInteractive, LOGO } from '../../lib/ui/helpers'
+import { resolveInteractive, LOGO } from '../../lib/ui/helpers'
 import { logSuccess } from '../../lib/ui/logSuccess'
 import { commandExit } from '../../lib/utils/commandExit'
 import { getTokenCounterForProvider } from '../../lib/utils/tokenizer'
@@ -48,7 +48,7 @@ export const handler: CommandHandler<RecapArgv> = async (argv, logger) => {
   const llm = await getLlm(provider, model as LLMModel, { ...config, service: recapService })
   const summaryLlm = await getLlm(provider, summaryService.model as LLMModel, { ...config, service: summaryService })
 
-  const INTERACTIVE = argv.json ? false : (argv.interactive || isInteractive(config))
+  const INTERACTIVE = argv.json ? false : resolveInteractive(argv.interactive, config)
   if (INTERACTIVE) {
     if (!config.hideCocoBanner) {
       logger.log(LOGO)
@@ -327,7 +327,7 @@ ${errorMessage}
 
   // Handle the result based on the mode (interactive or stdout)
   const MODE =
-    (INTERACTIVE && 'interactive') || (config.recap && 'interactive') || config?.mode || 'stdout' // Default to stdout
+    (INTERACTIVE && 'interactive') || (config.recap && 'interactive') || 'stdout' // Default to stdout
 
   await handleResult({
     result: recapResult,

@@ -8,7 +8,7 @@ import { getForgeActions } from '../../git/forgeActions'
 import { forgeNouns } from '../../workstation/chrome/forgeNouns'
 import { commandExit } from '../../lib/utils/commandExit'
 import { emitJson, emitJsonError } from '../../lib/ui/emitJson'
-import { isInteractive, LOGO } from '../../lib/ui/helpers'
+import { resolveInteractive, LOGO } from '../../lib/ui/helpers'
 import { selectPrompt, editorPrompt } from '../../lib/ui/inquirerPrompts'
 import { PrCreateArgv, PrCreateOptions } from './config'
 
@@ -26,7 +26,7 @@ export const handler: CommandHandler<PrCreateArgv> = async (argv, logger) => {
   const config = loadConfig<PrCreateOptions, PrCreateArgv>(argv)
 
   const previewOnly = Boolean(argv.json || argv.dryRun)
-  const INTERACTIVE = previewOnly ? false : argv.interactive || isInteractive(config)
+  const INTERACTIVE = previewOnly ? false : resolveInteractive(argv.interactive, config)
 
   const overview = await getProviderOverview(git)
   const provider = overview.repository.provider

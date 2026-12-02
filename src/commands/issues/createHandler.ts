@@ -6,7 +6,7 @@ import { getProviderOverview } from '../../git/providerData'
 import { getForgeActions } from '../../git/forgeActions'
 import { commandExit } from '../../lib/utils/commandExit'
 import { emitJson } from '../../lib/ui/emitJson'
-import { isInteractive, LOGO } from '../../lib/ui/helpers'
+import { resolveInteractive, LOGO } from '../../lib/ui/helpers'
 import { selectPrompt, editorPrompt } from '../../lib/ui/inquirerPrompts'
 import { ReviewFeedbackItem, ReviewFeedbackItemArraySchema } from '../review/config'
 import { IssuesCreateArgv, IssuesCreateOptions } from './createConfig'
@@ -33,7 +33,7 @@ export const handler: CommandHandler<IssuesCreateArgv> = async (argv, logger) =>
   const config = loadConfig<IssuesCreateOptions, IssuesCreateArgv>(argv)
 
   const previewOnly = Boolean(argv.json || argv.dryRun)
-  const INTERACTIVE = previewOnly ? false : argv.interactive || isInteractive(config)
+  const INTERACTIVE = previewOnly ? false : resolveInteractive(argv.interactive, config)
 
   const overview = await getProviderOverview(git)
   const provider = overview.repository.provider

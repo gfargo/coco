@@ -23,7 +23,7 @@ import { emitJson } from '../../lib/ui/emitJson'
 import { generateAndReviewLoop } from '../../lib/ui/generateAndReviewLoop'
 import { handleMissingApiKey } from '../../lib/ui/handleMissingApiKey'
 import { handleResult } from '../../lib/ui/handleResult'
-import { LOGO, isInteractive } from '../../lib/ui/helpers'
+import { LOGO, resolveInteractive } from '../../lib/ui/helpers'
 import { promptHookFailureRecovery } from '../../lib/ui/hookFailurePrompt'
 import { logSuccess } from '../../lib/ui/logSuccess'
 import { commandExit } from '../../lib/utils/commandExit'
@@ -132,7 +132,7 @@ export const handler: CommandHandler<CommitArgv> = async (argv, logger) => {
   // enough that the `cost` preference floors `commitSplit` at mini.
   const splitLlm = await getLlm(provider, splitService.model as LLMModel, { ...config, service: splitService })
 
-  const INTERACTIVE = argv.interactive || isInteractive(config)
+  const INTERACTIVE = resolveInteractive(argv.interactive, config)
   if (INTERACTIVE) {
     if (!config.hideCocoBanner) {
       logger.log(LOGO)
@@ -168,7 +168,7 @@ export const handler: CommandHandler<CommitArgv> = async (argv, logger) => {
       interactive: INTERACTIVE,
     })
 
-    const splitMode = INTERACTIVE ? 'interactive' : (config.mode || 'stdout')
+    const splitMode = INTERACTIVE ? 'interactive' : 'stdout'
 
     await handleResult({
       result: splitResult,
@@ -565,7 +565,7 @@ IMPORTANT RULES:
   })
 
   const MODE =
-    (INTERACTIVE && 'interactive') || (config.commit && 'interactive') || config?.mode || 'stdout'
+    (INTERACTIVE && 'interactive') || (config.commit && 'interactive') || 'stdout'
 
   await handleResult({
     result: commitMsg as string,
