@@ -41,6 +41,7 @@ import type { LogInkState, LogInkView } from '../../workstation/runtime/inkViewM
 import type { LogInkInputKey } from '../../workstation/runtime/inkInput'
 import type { LogInkContextStatus } from '../chrome/context'
 import type { LogInkTheme, LogInkThemeConfig } from '../chrome/theme'
+import type { SuspendTerminal } from '../chrome/terminalLifecycle'
 
 export type LogInkContext = {
   bisect?: BisectStatus
@@ -186,6 +187,7 @@ export type LogInkRuntime = {
     }
     useApp: () => {
       exit: () => void
+      suspendTerminal?: SuspendTerminal
     }
     useInput: (handler: (input: string, key: LogInkInputKey) => void) => void
     /** Optional: older/mocked runtimes may not provide it. */
@@ -283,6 +285,11 @@ export type LogInkComponentDeps = LogInkRuntime & {
    * painted screen after `fg` instead of an empty alt buffer.
    */
   resumeRef?: { current: (() => void) | null }
+  /**
+   * Mutable ref the app fills with Ink's `useApp().suspendTerminal`, so the
+   * terminal lifecycle can suspend and resume through Ink on Ctrl+Z / `fg`.
+   */
+  suspendRef?: { current: SuspendTerminal | null }
   /**
    * Mutable ref the app fills with a callback that puts a message on the
    * status line as an error. The terminal lifecycle uses it to report an

@@ -118,6 +118,7 @@ import { useIssueTriageHydration, usePullRequestTriageHydration } from './hooks/
 import { useDeferredBootLoad } from './hooks/useDeferredBootLoad'
 import { useOnboarding } from './hooks/useOnboarding'
 import { useRepoStackRuntimes } from './hooks/useRepoStackRuntimes'
+import { useSuspendRef } from './hooks/useSuspendRef'
 import { useResumeTick } from './hooks/useResumeTick'
 import { useWorktreeStageActions } from './hooks/useWorktreeStageActions'
 import { useCommitComposeActions } from './hooks/useCommitComposeActions'
@@ -153,17 +154,19 @@ const PANE_BY_FOCUS: Record<LogInkFocus, LogInkVisiblePane> = {
 }
 
 export function LogInkApp(deps: LogInkComponentDeps): ReactTypes.ReactElement {
-  const { appLabel, clipboardRunner, dateBucketingEnabled, focusExpandEnabled, git: rootGit, idleTipsEnabled, ink, initialView, loadRows, logArgv, mouseEnabled, React, recoveryRef, reportErrorRef, resumeRef, rows, syntaxHighlightEnabled, theme: baseTheme, themeConfig } = deps
+  const { appLabel, clipboardRunner, dateBucketingEnabled, focusExpandEnabled, git: rootGit, idleTipsEnabled, ink, initialView, loadRows, logArgv, mouseEnabled, React, recoveryRef, reportErrorRef, resumeRef, rows, suspendRef, syntaxHighlightEnabled, theme: baseTheme, themeConfig } = deps
   const { Box, Text, useApp, useInput, useWindowSize } = ink
   const h = React.createElement
 
-  const { exit } = useApp()
+  const { exit, suspendTerminal } = useApp()
   const windowSize = useWindowSize()
   // Resume-repaint tick (SIGCONT → `fg`), owned by `useResumeTick` (app.ts
   // decomposition item 5 / #1237). The throwaway `useState` and its effect are
   // adjacent, so they move together into the hook at this exact slot; the
   // effect wires `resumeRef.current` to a tick-bump that forces a repaint.
   useResumeTick(React, {resumeRef})
+  // Ctrl+Z / `fg` go through Ink's own suspend, which forces a full redraw.
+  useSuspendRef(React, { suspendRef, suspendTerminal })
   // First-launch onboarding (P1.3). Persisted via a marker file in the
   // user's cache dir so the tip never reappears once dismissed. Lazy
   // initializer so the fs check only runs on mount, not every render.

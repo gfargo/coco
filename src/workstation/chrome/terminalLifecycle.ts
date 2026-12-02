@@ -32,6 +32,9 @@ const EXIT_ALT_SCREEN = '\x1b[?1049l'
 const ENABLE_MOUSE = '\x1b[?1000h\x1b[?1006h'
 const DISABLE_MOUSE = '\x1b[?1000l\x1b[?1006l'
 
+/** The no-callback form of Ink's `suspendTerminal`. */
+export type SuspendTerminal = () => Promise<{ resume: () => Promise<void> }>
+
 export type TerminalLifecycleOptions = {
   output: NodeJS.WriteStream
   input: NodeJS.ReadStream
@@ -42,6 +45,15 @@ export type TerminalLifecycleOptions = {
    * from `fg` to a painted screen instead of an empty alt buffer.
    */
   onResume?: () => void
+  /**
+   * Ink's `useApp().suspendTerminal`, filled in by the React tree once it
+   * mounts. When set, SIGTSTP hands the terminal over through Ink (frame
+   * erased, alt screen left, raw mode and bracketed paste off) and SIGCONT
+   * resumes through Ink, which forces a full redraw. Writing `?1049h` and
+   * bumping React state alone painted nothing, because Ink skips a frame
+   * whose output didn't change, so `fg` came back to an empty alt screen.
+   */
+  suspendRef?: { current: SuspendTerminal | null }
   /**
    * Called when a panic is observed and the terminal has been restored,
    * just before `process.exit(1)`. Lets the caller log the error
@@ -138,16 +150,56 @@ export function installTerminalLifecycle(
   // Ctrl+Z: leave the alt screen + restore the cursor + drop raw mode
   // BEFORE the kernel actually suspends us. We don't unmount Ink — the
   // tree stays alive so SIGCONT can repaint without re-mounting.
-  const onSigtstp = (): void => {
+  // `suspendTerminal` is a held suspension waiting for SIGCONT; `suspending`
+  // covers the gap before Ink hands it back, so a second SIGTSTP in that
+  // window doesn't try to suspend twice (Ink throws on a nested suspend).
+  let suspension: { resume: () => Promise<void> } | null = null
+  let suspending = false
+
+  const stopProcess = (): void => {
+    process.kill(process.pid, 'SIGSTOP')
+  }
+
+  const suspendManually = (): void => {
     trySetRawMode(input, false)
     tryWrite(output, `${mouse ? DISABLE_MOUSE : ''}${SHOW_CURSOR}${EXIT_ALT_SCREEN}`)
-    process.kill(process.pid, 'SIGSTOP')
+    stopProcess()
+  }
+
+  const onSigtstp = (): void => {
+    if (suspension || suspending) return
+    const suspendTerminal = options.suspendRef?.current
+    if (!suspendTerminal) {
+      suspendManually()
+      return
+    }
+    suspending = true
+    if (mouse) tryWrite(output, DISABLE_MOUSE)
+    suspendTerminal().then(
+      (held) => {
+        suspending = false
+        suspension = held
+        stopProcess()
+      },
+      () => {
+        suspending = false
+        suspendManually()
+      },
+    )
   }
 
   // Resume: re-enter alt screen + hide cursor + raw mode back on, then
   // ask the runtime to nudge React so the user lands on a painted screen
-  // instead of an empty alt buffer.
+  // instead of an empty alt buffer. A suspension Ink is holding resumes
+  // through Ink instead, which restores its own state and redraws in full.
   const onSigcont = (): void => {
+    const held = suspension
+    if (held) {
+      suspension = null
+      if (mouse) tryWrite(output, ENABLE_MOUSE)
+      held.resume().then(() => options.onResume?.(), () => options.onResume?.())
+      return
+    }
     tryWrite(output, `${ENTER_ALT_SCREEN}${HIDE_CURSOR}${mouse ? ENABLE_MOUSE : ''}`)
     trySetRawMode(input, true)
     options.onResume?.()
@@ -192,5 +244,23 @@ export function installTerminalLifecycle(
         tryWrite(output, DISABLE_MOUSE)
       }
     },
+  }
+}
+
+/**
+ * Ctrl+Z from the keyboard. Raw mode turns off the terminal's ISIG, so the
+ * keystroke arrives as input instead of SIGTSTP; raising the signal ourselves
+ * runs the same suspend path as an external `kill -TSTP`. Windows has no job
+ * control, so it is a no-op there.
+ */
+export function requestSuspend(
+  kill: (pid: number, signal: NodeJS.Signals) => void = (pid, signal) => { process.kill(pid, signal) },
+  platform: NodeJS.Platform = process.platform,
+): void {
+  if (platform === 'win32') return
+  try {
+    kill(process.pid, 'SIGTSTP')
+  } catch {
+    // Best effort: a sandbox that forbids signals leaves the app running.
   }
 }

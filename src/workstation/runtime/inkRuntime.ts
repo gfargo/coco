@@ -20,7 +20,7 @@ import { LogInkView } from './inkViewModel'
 import { LogInkApp } from '../runtime/app'
 import { createLogInkTheme, LogInkThemeConfig } from '../chrome/theme'
 import { setAsciiDialect } from '../chrome/text'
-import { installTerminalLifecycle } from '../chrome/terminalLifecycle'
+import { installTerminalLifecycle, type SuspendTerminal } from '../chrome/terminalLifecycle'
 import { registerTerminalHandoff } from '../../lib/simple-git/signingHandover'
 import { summarizeError, writeCrashLog } from '../../lib/utils/crashLog'
 import { createErrorBoundary, type RecoveryRef } from './errorBoundary'
@@ -139,6 +139,8 @@ export async function startInkInteractiveLog(
   // Forward declared so the lifecycle handler can call back into the React
   // tree on SIGCONT to force a repaint after the user `fg`s.
   const resumeRef: { current: (() => void) | null } = { current: null }
+  // Filled with Ink's suspendTerminal once the tree mounts (Ctrl+Z / `fg`).
+  const suspendRef: { current: SuspendTerminal | null } = { current: null }
   // Filled by the app: how to put an error on the status line, and the commit
   // draft in progress for the error boundary to save (#2206).
   const reportErrorRef: { current: ((message: string) => void) | null } = { current: null }
@@ -176,6 +178,7 @@ export async function startInkInteractiveLog(
     theme,
     themeConfig: options.theme,
     resumeRef,
+    suspendRef,
     reportErrorRef,
     recoveryRef,
   }))
@@ -186,6 +189,7 @@ export async function startInkInteractiveLog(
     output,
     instance,
     onResume: () => resumeRef.current?.(),
+    suspendRef,
     // A rejection nothing caught (a workflow that failed) goes on the status
     // line with a pointer to the log, instead of ending the session (#2206).
     onUnhandledRejection: (reason) => {

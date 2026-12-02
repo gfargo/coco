@@ -69,7 +69,7 @@ import {
   writeCachedPullRequestCounts,
   writeCachedWorkspace,
 } from '../../chrome/workspaceCache'
-import { installTerminalLifecycle } from '../../chrome/terminalLifecycle'
+import { installTerminalLifecycle, requestSuspend, type SuspendTerminal } from '../../chrome/terminalLifecycle'
 
 import { renderWorkspaceApp, workspaceHelpMaxOffset } from './view'
 import {
@@ -317,6 +317,7 @@ export async function startWorkspace(
   setAsciiDialect(theme.ascii)
 
   const resumeRef: { current: (() => void) | null } = { current: null }
+  const suspendRef: { current: SuspendTerminal | null } = { current: null }
   const exitRef: { current: WorkspaceExitResult } = { current: { kind: 'quit' } }
 
   const app = React.createElement(WorkspaceInkApp, {
@@ -336,6 +337,7 @@ export async function startWorkspace(
     theme,
     themeConfig: options.theme,
     resumeRef,
+    suspendRef,
   })
 
   // getLogInkRenderOptions already sets exitOnCtrlC: false — Ink's
@@ -351,6 +353,7 @@ export async function startWorkspace(
     output,
     instance,
     onResume: () => resumeRef.current?.(),
+    suspendRef,
   })
 
   try {
@@ -554,12 +557,22 @@ type WorkspaceInkAppProps = {
    *  live preview preserving ascii/border/noColor semantics. */
   themeConfig?: LogInkThemeConfig
   resumeRef: { current: (() => void) | null }
+  suspendRef?: { current: SuspendTerminal | null }
 }
 
 function WorkspaceInkApp(props: WorkspaceInkAppProps): ReactTypes.ReactElement {
   const { React, ink } = props
   const { useApp, useInput, useWindowSize } = ink
-  const { exit } = useApp()
+  const { exit, suspendTerminal } = useApp()
+  // Ctrl+Z / `fg` go through Ink's own suspend, which forces a full redraw.
+  React.useEffect(() => {
+    const suspendRef = props.suspendRef
+    if (!suspendRef || !suspendTerminal) return
+    suspendRef.current = suspendTerminal
+    return () => {
+      suspendRef.current = null
+    }
+  }, [props.suspendRef, suspendTerminal])
   const { columns, rows } = useWindowSize()
 
   const [state, setState] = React.useState<WorkspaceState>(() =>
@@ -1171,6 +1184,13 @@ function WorkspaceInkApp(props: WorkspaceInkAppProps): ReactTypes.ReactElement {
     if (key.ctrl && (rawInput === 'c' || rawInput === '')) {
       exitRefHolder.current.current = { kind: 'quit' }
       exitFnRef.current()
+      return
+    }
+
+    // Ctrl+Z suspends. Raw mode turns off the terminal's own SIGTSTP, so the
+    // key arrives as input; raising the signal runs the lifecycle's suspend.
+    if (key.ctrl && rawInput === 'z') {
+      requestSuspend()
       return
     }
 

@@ -120,6 +120,14 @@ export function resolveWorkspaceInput(
     return { kind: 'noop' }
   }
 
+  // Past the help overlay and theme picker (their Ctrl+D/U and Ctrl+P/N),
+  // a Ctrl+<letter> is not a binding. Raw mode reports it as the plain
+  // letter with `ctrl` set, so without this Ctrl+P pulled the cursored
+  // repo and Ctrl+D ran `d`.
+  if (key.ctrl && /^[a-z]$/.test(input)) {
+    return { kind: 'noop' }
+  }
+
   if (state.focus === 'filter') {
     if (key.escape) {
       return { kind: 'action', action: { type: 'clear-filter' } }

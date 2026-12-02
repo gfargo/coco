@@ -313,3 +313,18 @@ describe('fetch / pull intents (#2211)', () => {
     expect(resolveWorkspaceInput('F', key(), addRepoState()).kind).not.toBe('sync')
   })
 })
+
+// Raw mode reports Ctrl+<letter> as the plain letter with `ctrl` set. In the
+// list, Ctrl+P used to pull the cursored repo and Ctrl+D to run `d`.
+describe('resolveWorkspaceInput Ctrl+<letter>', () => {
+  it('Ctrl+P does not pull the cursored repo; plain p still does', () => {
+    expect(resolveWorkspaceInput('p', key({ ctrl: true }), listState())).toEqual({ kind: 'noop' })
+    expect(resolveWorkspaceInput('p', key(), listState()).kind).toBe('sync')
+  })
+
+  it('Ctrl+Q / Ctrl+R / Ctrl+F are no-ops in the list', () => {
+    for (const letter of ['q', 'r', 'f']) {
+      expect(resolveWorkspaceInput(letter, key({ ctrl: true }), listState())).toEqual({ kind: 'noop' })
+    }
+  })
+})

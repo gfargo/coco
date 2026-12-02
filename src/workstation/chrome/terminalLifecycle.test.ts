@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { PassThrough } from 'stream'
-import { installTerminalLifecycle } from './terminalLifecycle'
+import { installTerminalLifecycle, requestSuspend } from './terminalLifecycle'
 
 const ENABLE_MOUSE = '\x1b[?1000h\x1b[?1006h'
 const DISABLE_MOUSE = '\x1b[?1000l\x1b[?1006l'
@@ -169,5 +169,160 @@ describe('installTerminalLifecycle error handling (#2206)', () => {
     expect(fs.readFileSync(path.join(dir, name), 'utf8')).toContain('thrown in a handler')
     expect(fs.readFileSync(path.join(dir, name), 'utf8')).toContain('source:   uncaughtException')
     expect(stderr.mock.calls.map(([text]) => String(text)).join('')).toContain(`coco crashed. Details: ${path.join(dir, name)}`)
+  })
+})
+
+// Ctrl+Z → SIGTSTP, `fg` → SIGCONT. Resuming by writing `?1049h` and bumping
+// React state left an empty alt screen, because Ink skips a frame whose output
+// didn't change. With Ink's suspendTerminal in `suspendRef`, both directions
+// go through Ink, which redraws in full on resume.
+describe('installTerminalLifecycle suspend and resume', () => {
+  let handlers: Map<string, (...args: unknown[]) => void>
+  let kill: jest.SpyInstance
+
+  beforeEach(() => {
+    handlers = new Map()
+    jest.spyOn(process, 'on').mockImplementation(((event: string, handler: (...args: unknown[]) => void) => {
+      handlers.set(event, handler)
+      return process
+    }) as never)
+    jest.spyOn(process, 'off').mockImplementation((() => process) as never)
+    kill = jest.spyOn(process, 'kill').mockImplementation((() => true) as never)
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+  it('suspends through Ink, then stops the process', async () => {
+    const resume = jest.fn(async () => undefined)
+    const suspendTerminal = jest.fn(async () => ({ resume }))
+    const output = makeOutput()
+    installTerminalLifecycle({
+      input: makeInput(),
+      output: output.stream,
+      instance: { unmount: jest.fn() },
+      suspendRef: { current: suspendTerminal },
+    })
+
+    handlers.get('SIGTSTP')?.()
+    await flush()
+
+    expect(suspendTerminal).toHaveBeenCalledTimes(1)
+    expect(kill).toHaveBeenCalledWith(process.pid, 'SIGSTOP')
+    // Ink leaves the alt screen itself; the manual path's escapes are not written.
+    expect(output.written).not.toContain('\x1b[?1049l')
+  })
+
+  it('resumes through Ink on SIGCONT and then nudges React', async () => {
+    const order: string[] = []
+    const resume = jest.fn(async () => { order.push('ink-resume') })
+    const onResume = jest.fn(() => { order.push('onResume') })
+    const output = makeOutput()
+    installTerminalLifecycle({
+      input: makeInput(),
+      output: output.stream,
+      instance: { unmount: jest.fn() },
+      onResume,
+      suspendRef: { current: async () => ({ resume }) },
+    })
+
+    handlers.get('SIGTSTP')?.()
+    await flush()
+    handlers.get('SIGCONT')?.()
+    await flush()
+
+    expect(order).toEqual(['ink-resume', 'onResume'])
+    // Ink re-enters the alt screen; the manual `?1049h` (which cleared it) is not written.
+    expect(output.written).not.toContain('\x1b[?1049h')
+  })
+
+  it('ignores a second SIGTSTP while a suspension is pending', async () => {
+    const suspendTerminal = jest.fn(async () => ({ resume: jest.fn(async () => undefined) }))
+    installTerminalLifecycle({
+      input: makeInput(),
+      output: makeOutput().stream,
+      instance: { unmount: jest.fn() },
+      suspendRef: { current: suspendTerminal },
+    })
+
+    handlers.get('SIGTSTP')?.()
+    handlers.get('SIGTSTP')?.()
+    await flush()
+
+    expect(suspendTerminal).toHaveBeenCalledTimes(1)
+    expect(kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('turns mouse reporting off for the suspension and back on after', async () => {
+    const output = makeOutput()
+    installTerminalLifecycle({
+      input: makeInput(),
+      output: output.stream,
+      instance: { unmount: jest.fn() },
+      mouse: true,
+      suspendRef: { current: async () => ({ resume: async () => undefined }) },
+    })
+
+    handlers.get('SIGTSTP')?.()
+    await flush()
+    expect(output.written.endsWith(DISABLE_MOUSE)).toBe(true)
+
+    handlers.get('SIGCONT')?.()
+    await flush()
+    expect(output.written.endsWith(ENABLE_MOUSE)).toBe(true)
+  })
+
+  it('falls back to the manual escapes when Ink is not mounted yet', () => {
+    const input = makeInput()
+    const output = makeOutput()
+    installTerminalLifecycle({
+      input,
+      output: output.stream,
+      instance: { unmount: jest.fn() },
+      suspendRef: { current: null },
+    })
+
+    handlers.get('SIGTSTP')?.()
+
+    expect(input.setRawMode).toHaveBeenCalledWith(false)
+    expect(output.written).toContain('\x1b[?1049l')
+    expect(kill).toHaveBeenCalledWith(process.pid, 'SIGSTOP')
+  })
+
+  it('falls back to the manual escapes when Ink refuses to suspend', async () => {
+    const output = makeOutput()
+    installTerminalLifecycle({
+      input: makeInput(),
+      output: output.stream,
+      instance: { unmount: jest.fn() },
+      suspendRef: { current: async () => { throw new Error('already suspended') } },
+    })
+
+    handlers.get('SIGTSTP')?.()
+    await flush()
+
+    expect(output.written).toContain('\x1b[?1049l')
+    expect(kill).toHaveBeenCalledWith(process.pid, 'SIGSTOP')
+  })
+})
+
+describe('requestSuspend', () => {
+  it('raises SIGTSTP on the current process', () => {
+    const kill = jest.fn()
+    requestSuspend(kill, 'darwin')
+    expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTSTP')
+  })
+
+  it('does nothing on Windows, which has no job control', () => {
+    const kill = jest.fn()
+    requestSuspend(kill, 'win32')
+    expect(kill).not.toHaveBeenCalled()
+  })
+
+  it('swallows a refused signal', () => {
+    expect(() => requestSuspend(() => { throw new Error('EPERM') }, 'linux')).not.toThrow()
   })
 })
