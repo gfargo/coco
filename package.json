@@ -177,13 +177,13 @@
     "tiktoken": "^1.0.21",
     "web-tree-sitter": "^0.27.0",
     "yargs": "18.2.0",
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "resolutions": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@hono/node-server": "2.1.11",
     "fast-uri": "3.1.9",
-    "zod": "4.6.6",
+    "zod": "4.6.7",
     "cross-spawn": "^7.1.2",
     "brace-expansion": "^5.0.12",
     "@anthropic-ai/sdk": "^0.91.1",
