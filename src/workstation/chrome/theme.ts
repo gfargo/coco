@@ -66,6 +66,14 @@ export type LogInkThemeConfig = {
   borderStyle?: LogInkBorderStyle
   colors?: LogInkThemeColors
   preset?: LogInkThemePreset
+  /**
+   * Keep a hex theme even when the terminal reports only 16 colors. Use it
+   * when detection is wrong (common over SSH and inside tmux, where
+   * COLORTERM is dropped). The `COCO_TRUECOLOR=1` env var does the same.
+   *
+   * @default false
+   */
+  forceTruecolor?: boolean
 }
 
 export type LogInkTheme = {
@@ -73,6 +81,12 @@ export type LogInkTheme = {
   ascii: boolean
   borderStyle: LogInkBorderStyle
   colors: LogInkThemeColors
+  /**
+   * The preset the user asked for when it was swapped for `default`
+   * because the terminal reports 16 colors. The runtime says so once at
+   * startup, so a theme choice never silently does nothing.
+   */
+  downgradedFrom?: LogInkThemePreset
 }
 
 export type CreateLogInkThemeOptions = LogInkThemeConfig & {
@@ -83,7 +97,7 @@ export type CreateLogInkThemeOptions = LogInkThemeConfig & {
    * `process.env`. Tests pass a synthetic env to keep results deterministic
    * across CI runners and developer machines.
    */
-  env?: ColorEnv
+  env?: ColorEnv & { COCO_TRUECOLOR?: string }
   /**
    * Snapshot of the env used for ASCII-mode detection (locale + TERM +
    * COCO_ASCII). Defaults to `process.env`. Tests pass a synthetic env to
@@ -108,21 +122,26 @@ export function getLogInkThemePresets(): LogInkThemePreset[] {
 }
 
 export function createLogInkTheme(options: CreateLogInkThemeOptions = {}): LogInkTheme {
-  const noColor = (options.noColor ?? Boolean(process.env.NO_COLOR)) ||
+  const env = options.env ?? process.env
+  const colorLevel = getColorLevel(env)
+  // 'mono' covers NO_COLOR, FORCE_COLOR=0 and TERM=dumb. Only NO_COLOR used
+  // to switch colors off here, so the other two still got escape codes.
+  const noColor = (options.noColor ?? (Boolean(process.env.NO_COLOR) || colorLevel === 'mono')) ||
     options.preset === 'monochrome'
   const ascii = options.ascii ?? detectAsciiMode({
     ...(options.asciiEnv ?? process.env),
     ...(options.term ? { TERM: options.term } : {}),
   })
   const requestedPreset = options.preset && options.preset !== 'monochrome' ? options.preset : 'default'
-  // P5.2 — gracefully downgrade hex presets (catppuccin / gruvbox) when
-  // the host terminal can't render truecolor. Chalk approximates hex in
-  // those modes anyway, but the default preset's ANSI-named palette
-  // renders far more faithfully on 16-color terminals.
-  const colorLevel = getColorLevel(options.env ?? process.env)
-  const preset = !noColor && presetUsesTrueColor(requestedPreset) && colorLevel !== 'truecolor'
-    ? 'default'
-    : requestedPreset
+  // P5.2: downgrade hex presets to the ANSI-named `default` palette on
+  // 16-color terminals, where chalk's hex approximation lands on the wrong
+  // hues. A 256-color terminal approximates hex closely enough to keep the
+  // chosen theme; downgrading there threw away most users' choice, since
+  // TERM=xterm-256color without COLORTERM is the common SSH / tmux case.
+  const forceTruecolor = options.forceTruecolor ?? env.COCO_TRUECOLOR === '1'
+  const downgrade = !noColor && !forceTruecolor &&
+    presetUsesTrueColor(requestedPreset) && colorLevel === '16'
+  const preset = downgrade ? 'default' : requestedPreset
   const colors = noColor
     ? {}
     : {
@@ -156,5 +175,6 @@ export function createLogInkTheme(options: CreateLogInkThemeOptions = {}): LogIn
     ascii,
     borderStyle: options.borderStyle || (ascii ? 'classic' : 'round'),
     colors,
+    ...(downgrade ? { downgradedFrom: requestedPreset } : {}),
   }
 }

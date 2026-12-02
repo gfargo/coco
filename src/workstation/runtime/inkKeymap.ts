@@ -1187,7 +1187,10 @@ const NORMAL_GLOBAL_HINTS = [t(en, 'keymap.footer.gJump'), t(en, 'keymap.footer.
  *   - shrink the global cluster to the two recovery essentials
  */
 const SINGLE_PANE_GLOBAL_HINTS = [t(en, 'keymap.footer.help'), t(en, 'keymap.footer.qQuit')]
-const SINGLE_PANE_VIEW_HINT_LIMIT = 1
+// The footer fits row 1 to the terminal width and drops hints from the tail,
+// so this only caps how many view hints are offered; at 80 columns about
+// three fit beside the switcher and the globals.
+const SINGLE_PANE_VIEW_HINT_LIMIT = 4
 
 /**
  * Per-binding category mapping. Used to subdivide the help overlay's
@@ -1458,17 +1461,18 @@ export function combineLogInkBreadcrumbSegments(repoCrumb: string, viewCrumb: st
 }
 
 /**
- * Single-pane pane switcher hint, e.g. `tab: [sidebar] main inspector`.
- * The active pane (derived from focus: sidebar → sidebar, detail →
- * inspector, otherwise main) is bracketed so the user can see which of
- * the three panes Tab will move them away from. Surfaced only on narrow
- * terminals where the other two panes aren't on screen.
+ * Single-pane pane switcher hint, e.g. `tab → inspector`: the pane Tab moves
+ * to next (FOCUS_ORDER: sidebar → main → inspector → sidebar). Surfaced only
+ * on narrow terminals where the other two panes aren't on screen; the pane
+ * on screen is named by its own title. It used to read
+ * `tab: sidebar [main] inspector`, about 30 cells that left room for one view
+ * hint at the 80-column floor, so the status view showed `↑/↓ files` but not
+ * `space stage` or `c commit`.
  */
 function singlePaneSwitcherHint(focus: LogInkFocus): string {
-  const active: LogInkVisiblePane =
-    focus === 'sidebar' ? 'sidebar' : focus === 'detail' ? 'inspector' : 'main'
-  const label = (pane: LogInkVisiblePane) => (pane === active ? `[${pane}]` : pane)
-  return `${t(en, 'keymap.footer.paneSwitcherPrefix')} ${label('sidebar')} ${label('main')} ${label('inspector')}`
+  const next: LogInkVisiblePane =
+    focus === 'sidebar' ? 'main' : focus === 'detail' ? 'sidebar' : 'inspector'
+  return t(en, 'keymap.footer.tabNextPane', { pane: next })
 }
 
 export function getLogInkFooterHints(options: GetLogInkFooterHintsOptions): LogInkFooterHints {
@@ -1505,12 +1509,22 @@ export function getLogInkFooterHints(options: GetLogInkFooterHintsOptions): LogI
     // hint promised a peek that never came. The inspector pane still peeks.
     const vIsSelect = options.focus === 'commits' &&
       (options.activeView === 'history' || options.activeView === 'branches' || options.activeView === 'stash')
-    const lead =
-      options.focus === 'sidebar' || onWorktreeDiff || vIsSelect
-        ? [singlePaneSwitcherHint(options.focus)]
-        : [singlePaneSwitcherHint(options.focus), t(en, 'keymap.footer.peek')]
+    const offerPeek = !(options.focus === 'sidebar' || onWorktreeDiff || vIsSelect)
+    // The switcher owns Tab here, so a view's own `tab …` hint would
+    // advertise the same key twice with two meanings.
+    const viewHints = hints.contextual
+      .filter((hint) => !/^(?:shift\+)?tab\b/.test(hint))
+      .slice(0, SINGLE_PANE_VIEW_HINT_LIMIT)
+    // The footer drops hints from the tail when the row is full. The
+    // view's two leading actions outrank `v peek`; peek outranks the rest,
+    // or the glance would never be discoverable at the 80-col floor.
     return {
-      contextual: [...lead, ...hints.contextual.slice(0, SINGLE_PANE_VIEW_HINT_LIMIT)],
+      contextual: [
+        singlePaneSwitcherHint(options.focus),
+        ...viewHints.slice(0, 2),
+        ...(offerPeek ? [t(en, 'keymap.footer.peek')] : []),
+        ...viewHints.slice(2),
+      ],
       global: SINGLE_PANE_GLOBAL_HINTS,
     }
   }

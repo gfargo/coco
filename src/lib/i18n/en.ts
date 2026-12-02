@@ -167,6 +167,8 @@ export const en: Catalog = {
   'keymap.binding.viewApplyHunkIndex.desc': 'Apply the cursored hunk to the index (git apply --cached).',
   'keymap.binding.viewKeys.label': 'keys',
   'keymap.binding.viewKeys.desc': 'Show the single-key actions available in the current view (which-key strip).',
+  'theme.downgradeNotice': (args) =>
+    `Using the default theme: this terminal reports 16 colors, so ${args.preset} can't render. Set COCO_TRUECOLOR=1 to keep it.`,
   'keymap.binding.themePicker.label': 'theme picker',
   'keymap.binding.themePicker.desc': 'Browse, live-preview, and apply a color theme.',
   'keymap.binding.showWelcome.label': 'show welcome',
@@ -402,7 +404,8 @@ export const en: Catalog = {
   'keymap.footer.chordPending': (args) => `${args.key} …`,
   'keymap.footer.undo': (args) => `gu undo (${args.count})`,
   // keymap.footer.* — special-cased template/ternary chips (OSS-2220)
-  'keymap.footer.paneSwitcherPrefix': 'tab:',
+  // Single-pane switcher: names the pane Tab moves to (sidebar → main → inspector).
+  'keymap.footer.tabNextPane': (args) => `tab → ${args.pane}`,
   'keymap.footer.peek': 'v peek',
   'keymap.footer.dUnified': 'd unified',
   'keymap.footer.dSplit': 'd split',

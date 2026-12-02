@@ -4014,6 +4014,11 @@ export const schema = {
         },
         "preset": {
           "$ref": "#/definitions/LogInkThemePreset"
+        },
+        "forceTruecolor": {
+          "type": "boolean",
+          "description": "Keep a hex theme even when the terminal reports only 16 colors. Use it when detection is wrong (common over SSH and inside tmux, where COLORTERM is dropped). The `COCO_TRUECOLOR=1` env var does the same.",
+          "default": false
         }
       },
       "additionalProperties": false

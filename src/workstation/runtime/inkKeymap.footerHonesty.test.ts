@@ -252,12 +252,6 @@ const ALLOWLIST = new Set<string>([
   // separate hint) while the overlay is generating / applying.
   'generating plan…',
   'applying split…',
-  // Single-pane pane switcher (#1135) — a status readout of which pane
-  // is active, not a discrete key advertisement; the three bracket
-  // positions are the only variants `singlePaneSwitcherHint` can emit.
-  'tab: [sidebar] main inspector',
-  'tab: sidebar [main] inspector',
-  'tab: sidebar main [inspector]',
   // Help-filter footer (#1431) — "type to filter" is a printable-key
   // affordance ("any character narrows the list"), not a single
   // fireable key like the other hints, so it can't be parsed into a
