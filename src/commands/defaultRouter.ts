@@ -216,6 +216,40 @@ export function buildSyntheticArgv<T>(
   } as unknown) as T
 }
 
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+    }
+    previous = current
+  }
+  return previous[b.length]
+}
+
+/**
+ * The error for `coco <word>` when `<word>` isn't a command, or `null` when
+ * there is no stray positional. yargs hands an unknown word to the `$0`
+ * route as a positional, which used to open the TUI and exit 0, so a typo
+ * like `coco comit` in a script looked like success.
+ */
+export function unknownCommandMessage(
+  positionals: ReadonlyArray<string | number>,
+  knownCommands: readonly string[],
+): string | null {
+  const stray = positionals.map(String).filter((token) => token !== '$0')
+  if (stray.length === 0) return null
+  const word = stray[0]
+  const closest = knownCommands
+    .map((name) => ({ name, distance: editDistance(word, name) }))
+    .filter(({ distance }) => distance <= Math.max(1, Math.floor(word.length / 3)))
+    .sort((a, b) => a.distance - b.distance)[0]
+  const hint = closest ? `Did you mean \`coco ${closest.name}\`?` : 'Run `coco --help` to see the commands.'
+  return `Unknown command: ${word}. ${hint}`
+}
+
 /**
  * Default-command handler installed under yargs's `$0` slot. Probes
  * the environment, computes the right route, and forwards to the
@@ -270,7 +304,9 @@ export const defaultRouteHandler: CommandHandler<DefaultRouteArgv> = async (
       // promises scripts the same stdout-by-default behavior as
       // `coco commit`, so let commitHandler's own
       // `argv.interactive || isInteractive(config)` resolution decide (#1442).
-      const commitArgv = buildSyntheticArgv<CommitArgv>(argv, { interactive: Boolean(argv.interactive) })
+      // Pass the flag through unset: `undefined` means "use the configured
+      // mode", while `false` would override it like `--no-interactive`.
+      const commitArgv = buildSyntheticArgv<CommitArgv>(argv, { interactive: argv.interactive as boolean })
       // This route skips `coco commit`'s yargs builder, so re-apply its
       // cross-flag rules (e.g. `--apply` requires `--split`).
       validateCommitArgv(commitArgv)

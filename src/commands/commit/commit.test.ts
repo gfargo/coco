@@ -419,6 +419,40 @@ describe('commit command', () => {
     })
   })
 
+  // `coco init` writes mode: interactive. With stdout redirected the run used
+  // to prompt into the file; it must print the message and must not commit.
+  it('prints instead of committing when mode is interactive but stdout is not a terminal', async () => {
+    const stdoutTTY = process.stdout.isTTY
+    const stdinTTY = process.stdin.isTTY
+    Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true })
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true })
+    try {
+      argv.interactive = undefined as unknown as boolean
+      mockLoadConfig.mockReturnValue({
+        service: {
+          authentication: { type: 'apiKey' },
+          provider: 'openai',
+          model: 'gpt-4o',
+        },
+        hideCocoBanner: false,
+        ignoredFiles: [],
+        ignoredExtensions: [],
+        includeBranchName: true,
+        conventionalCommits: false,
+        openInEditor: false,
+        mode: 'interactive',
+      } as unknown as Config)
+
+      await handler(argv, logger)
+
+      expect(mockHandleResult).toHaveBeenCalledWith(expect.objectContaining({ mode: 'stdout' }))
+      expect(mockCreateCommit).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(process.stdout, 'isTTY', { value: stdoutTTY, configurable: true })
+      Object.defineProperty(process.stdin, 'isTTY', { value: stdinTTY, configurable: true })
+    }
+  })
+
   describe('interactive commit flow (awaited handleResult)', () => {
     beforeEach(() => {
       argv.interactive = true

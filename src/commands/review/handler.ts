@@ -22,7 +22,7 @@ import { applyRepoFlag } from '../utils/applyRepoFlag'
 import { generateAndReviewLoop } from '../../lib/ui/generateAndReviewLoop'
 import { emitJson, emitJsonError } from '../../lib/ui/emitJson'
 import { handleMissingApiKey } from '../../lib/ui/handleMissingApiKey'
-import { isInteractive, LOGO, severityColor } from '../../lib/ui/helpers'
+import { resolveInteractive, LOGO, severityColor } from '../../lib/ui/helpers'
 import { TaskList } from '../../lib/ui/TaskList'
 import { commandExit } from '../../lib/utils/commandExit'
 import { getTokenCounterForProvider } from '../../lib/utils/tokenizer'
@@ -112,7 +112,7 @@ export const handler: CommandHandler<ReviewArgv> = async (argv, logger) => {
   const llm = await getLlm(provider, model as LLMModel, { ...config, service: reviewService })
   const summaryLlm = await getLlm(provider, summaryService.model as LLMModel, { ...config, service: summaryService })
 
-  const INTERACTIVE = argv.json ? false : (argv.interactive || isInteractive(config))
+  const INTERACTIVE = argv.json ? false : resolveInteractive(argv.interactive, config)
   if (INTERACTIVE) {
     if (!config.hideCocoBanner) {
       logger.log(LOGO)
