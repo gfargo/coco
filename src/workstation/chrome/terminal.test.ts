@@ -27,6 +27,7 @@ describe('log Ink terminal hygiene', () => {
     expect(getLogInkRenderOptions({ input, output, error })).toEqual({
       alternateScreen: true,
       exitOnCtrlC: false,
+      interactive: true,
       patchConsole: false,
       stdin: input,
       stdout: output,

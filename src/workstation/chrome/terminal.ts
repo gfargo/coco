@@ -15,6 +15,7 @@ export type LogInkTerminalStreams = {
 export type LogInkRenderOptions = {
   alternateScreen: true
   exitOnCtrlC: false
+  interactive: true
   patchConsole: false
   stdin: NodeJS.ReadStream
   stdout: NodeJS.WriteStream
@@ -41,6 +42,11 @@ export function getLogInkRenderOptions(
     // which bypasses the unsaved-draft / rebase-plan / split-apply quit
     // guards in getLogInkInputEvents. We own the exit ourselves instead.
     exitOnCtrlC: false,
+    // Callers only render after `canStartLogInkTui` has confirmed a TTY.
+    // Left to Ink, a set `CI` variable (common in dev containers and some
+    // terminals' env) switched it to non-interactive mode: no alt screen,
+    // no redraws, a blank screen in a real terminal.
+    interactive: true,
     patchConsole: false,
     stdin: streams.input,
     stdout: streams.ascii ? wrapAsciiOutputStream(streams.output) : streams.output,

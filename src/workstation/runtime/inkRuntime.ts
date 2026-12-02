@@ -24,7 +24,7 @@ import { installTerminalLifecycle, type SuspendTerminal } from '../chrome/termin
 import { registerTerminalHandoff } from '../../lib/simple-git/signingHandover'
 import { summarizeError, writeCrashLog } from '../../lib/utils/crashLog'
 import { createErrorBoundary, type RecoveryRef } from './errorBoundary'
-import { runWithTerminalHandedOff } from './editorHandoff'
+import { isTerminalHandedOff, registerHandoffHost, runWithTerminalHandedOff, type SuspendTerminalFor } from './editorHandoff'
 import { canStartLogInkTui, getLogInkRenderOptions } from '../chrome/terminal'
 import type { LogInkRuntime } from '../runtime/types'
 import { LogArgv } from '../../commands/log/config'
@@ -198,6 +198,15 @@ export async function startInkInteractiveLog(
       reportErrorRef.current?.(`${summarizeError(reason)}${where}`)
     },
     mouse: options.mouse === true,
+    isTerminalHandedOff,
+  })
+
+  // Editor and pinentry handoffs go through Ink's suspend once it is mounted.
+  registerHandoffHost({
+    // The ref holds Ink's overloaded `suspendTerminal`; the lifecycle types it
+    // by its no-callback form, the handoff uses the callback form.
+    suspendTerminal: () => suspendRef.current as unknown as SuspendTerminalFor | null,
+    mouse: options.mouse === true,
   })
 
   // A signed commit may need a pinentry on the terminal (#2199): git work
@@ -214,6 +223,7 @@ export async function startInkInteractiveLog(
     await instance.waitUntilExit()
   } finally {
     registerTerminalHandoff(undefined)
+    registerHandoffHost(undefined)
     lifecycle.dispose()
   }
 }
