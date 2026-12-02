@@ -1435,8 +1435,11 @@ export function getLogInkWorkflowActions(): LogInkWorkflowAction[] {
       key: '',
       label: 'Resolve: keep current branch',
       description: 'Resolve the selected conflict by keeping the current branch version (ours during merge, theirs during rebase).',
-      kind: 'normal',
-      requiresConfirmation: false,
+      // Overwrites the working-tree file, so a resolution made by hand
+      // (`o` in the editor) is lost. `u` and `U` differ only by Shift.
+      kind: 'destructive',
+      requiresConfirmation: true,
+      warning: (state) => `Replaces ${state.pendingConfirmationPayload || 'the file'} with your branch's version and stages it. Edits you made to it are lost.`,
       targets: 'single',
     },
     {
@@ -1444,8 +1447,9 @@ export function getLogInkWorkflowActions(): LogInkWorkflowAction[] {
       key: '',
       label: 'Resolve: keep incoming',
       description: 'Resolve the selected conflict by keeping the incoming version (theirs during merge, ours during rebase).',
-      kind: 'normal',
-      requiresConfirmation: false,
+      kind: 'destructive',
+      requiresConfirmation: true,
+      warning: (state) => `Replaces ${state.pendingConfirmationPayload || 'the file'} with the incoming version and stages it. Edits you made to it are lost.`,
       targets: 'single',
     },
     {
@@ -1455,6 +1459,18 @@ export function getLogInkWorkflowActions(): LogInkWorkflowAction[] {
       description: 'Mark the selected conflict as resolved by staging the file as-is.',
       kind: 'normal',
       requiresConfirmation: false,
+      targets: 'single',
+    },
+    {
+      // Raised by `resolve-conflict-stage` when the file still has
+      // `<<<<<<<` / `>>>>>>>` lines; never bound to a key.
+      id: 'resolve-conflict-stage-with-markers',
+      key: '',
+      label: 'Resolve: stage despite conflict markers',
+      description: 'Stage a conflicted file that still contains conflict markers.',
+      kind: 'destructive',
+      requiresConfirmation: true,
+      warning: (state) => `${state.pendingConfirmationPayload || 'This file'} still has conflict markers. Staging marks it resolved with the markers in it.`,
       targets: 'single',
     },
     {

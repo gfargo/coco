@@ -48,10 +48,14 @@ async function safe<T>(promise: Promise<T>): Promise<T | undefined> {
   }
 }
 
-export async function loadLogInkContext(
+/**
+ * Load every boot-fetched context section. `failed` lists the sections whose
+ * fetch threw; they are absent from `context` (see below).
+ */
+export async function loadLogInkContextSections(
   git: SimpleGit,
   options: { silent?: boolean } = {},
-): Promise<LogInkContext> {
+): Promise<{ context: LogInkContext; failed: LogInkContextKey[] }> {
   // Fetch status --porcelain -z and branch --show-current once, then thread
   // the snapshot into the three consumers that would otherwise each issue an
   // independent probe.  On failure the fields remain `undefined` and each
@@ -74,47 +78,79 @@ export async function loadLogInkContext(
   // preserves the previously-loaded values instead of blanking them.
   const skipForge = options.silent === true
 
-  const [branches, pullRequest, tags, worktree, stashes, worktreeList, operation, provider, reflog, bisect, lfs, sparse, submodules, remotes] =
-    await Promise.all([
-      safe(getBranchOverview(git, snapshot)),
-      skipForge ? Promise.resolve(undefined) : safe(getForgePullRequestOverview(git)),
-      safe(getTagOverview(git)),
-      safe(getWorktreeOverview(git, snapshot)),
-      safe(getStashOverview(git)),
-      safe(getWorktreeListOverview(git, snapshot)),
-      safe(getGitOperationOverview(git, snapshot)),
-      skipForge ? Promise.resolve(undefined) : safe(getProviderOverview(git)),
-      safe(getReflogOverview(git)),
-      safe(getBisectStatus(git)),
-      safe(getLfsAttributeStatus(git)),
-      safe(getSparseCheckoutStatus(git)),
-      safe(getSubmoduleOverview(git)),
-      safe(getRemoteOverview(git)),
-    ])
-
-  const result: LogInkContext = {
-    bisect,
-    branches,
-    lfs,
-    sparse,
-    operation,
-    reflog,
-    remotes,
-    stashes,
-    submodules,
-    tags,
-    worktree,
-    worktreeList,
-  }
-
-  // Only include forge/provider keys on non-silent refreshes so that a silent
-  // refresh never blanks previously-loaded values in the merged context.
+  // Each section's fetch either lands or fails on its own. A failed one is
+  // left OUT of the result rather than set to `undefined`: the refresh
+  // merges `{...previous, ...next}`, so an `undefined` would overwrite the
+  // last good data and the view would say "No stashes" or "No local
+  // branches" because one `git` call hit a held index.lock. Omitted keys
+  // keep the previous value until a later refresh reads them (#1617 did the
+  // same for the worktree). The skipped forge keys use the same mechanism.
+  const failed: LogInkContextKey[] = []
+  const result: LogInkContext = {}
+  const sections: Array<[LogInkContextKey, () => Promise<unknown>]> = [
+    ['branches', () => getBranchOverview(git, snapshot)],
+    ['tags', () => getTagOverview(git)],
+    ['worktree', () => getWorktreeOverview(git, snapshot)],
+    ['stashes', () => getStashOverview(git)],
+    ['worktreeList', () => getWorktreeListOverview(git, snapshot)],
+    ['operation', () => getGitOperationOverview(git, snapshot)],
+    ['reflog', () => getReflogOverview(git)],
+    ['bisect', () => getBisectStatus(git)],
+    ['lfs', () => getLfsAttributeStatus(git)],
+    ['sparse', () => getSparseCheckoutStatus(git)],
+    ['submodules', () => getSubmoduleOverview(git)],
+    ['remotes', () => getRemoteOverview(git)],
+  ]
   if (!skipForge) {
-    result.provider = provider
-    result.pullRequest = pullRequest
+    sections.push(
+      ['pullRequest', () => getForgePullRequestOverview(git)],
+      ['provider', () => getProviderOverview(git)],
+    )
   }
 
-  return result
+  await Promise.all(sections.map(async ([key, load]) => {
+    try {
+      // A loader may legitimately resolve `undefined` (no bisect in
+      // progress, no forge remote); that is a real answer and is kept.
+      (result as Record<string, unknown>)[key] = await load()
+    } catch {
+      failed.push(key)
+    }
+  }))
+
+  return { context: result, failed }
+}
+
+const SECTION_LABELS: Partial<Record<LogInkContextKey, string>> = {
+  branches: 'branches',
+  tags: 'tags',
+  worktree: 'working tree status',
+  stashes: 'stashes',
+  worktreeList: 'worktrees',
+  operation: 'operation state',
+  reflog: 'reflog',
+  bisect: 'bisect state',
+  lfs: 'LFS attributes',
+  sparse: 'sparse checkout',
+  submodules: 'submodules',
+  remotes: 'remotes',
+  pullRequest: 'pull request',
+  provider: 'forge provider',
+}
+
+/** "stashes", "stashes and tags", "stashes, tags and remotes". */
+export function describeFailedSections(failed: ReadonlyArray<LogInkContextKey>): string {
+  const labels = failed.map((key) => SECTION_LABELS[key] ?? key)
+  if (labels.length <= 1) return labels.join('')
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+}
+
+/** {@link loadLogInkContextSections} without the list of failed sections. */
+export async function loadLogInkContext(
+  git: SimpleGit,
+  options: { silent?: boolean } = {},
+): Promise<LogInkContext> {
+  return (await loadLogInkContextSections(git, options)).context
 }
 
 /**
@@ -252,18 +288,19 @@ export function useContextRefresh(
       dispatch({ type: 'setStatus', value: 'refreshing repository context' })
       setContextStatus(createLogInkContextStatus('loading'), issuedAtDepth)
     }
-    const next = await loadLogInkContext(git, { silent: options.silent })
+    const { context: next, failed } = await loadLogInkContextSections(git, { silent: options.silent })
     // #1385 — a newer refresh was issued for this frame while ours was
     // in flight; its snapshot is fresher than ours, so drop this one.
     if (refreshContextRequestRef.current[issuedAtDepth] !== requestId) {
       return
     }
-    // OSS-1001 / #1671 — every field `loadLogInkContext` fetches (branches,
-    // tags, stashes, worktreeList, submodules, remotes — the six views
-    // this rectifies) is always present on `next`, so it wins the merge
-    // below unconditionally; computing the snapshot against `next` here
-    // is equivalent to computing it against the merged context, without
-    // waiting on the (batched, async) `setContext` write to land.
+    // OSS-1001 / #1671 — every field `loadLogInkContext` fetched
+    // successfully (of branches, tags, stashes, worktreeList, submodules,
+    // remotes — the six views this rectifies) is present on `next`, so it
+    // wins the merge below unconditionally; computing the snapshot against
+    // `next` here is equivalent to computing it against the merged context,
+    // without waiting on the (batched, async) `setContext` write to land. A
+    // section that failed is absent, and the rectification skips it.
     const rectification = computeRefreshRectificationSnapshot(stateRef.current, next)
     // OSS-452 — merge, don't replace: preserves lazily-loaded slices.
     setContext((current) => {
@@ -277,7 +314,13 @@ export function useContextRefresh(
     // Force PR-diff hydration re-evaluation.
     setPrDiffRefreshToken((token) => token + 1)
     if (!options.silent) {
-      dispatch({ type: 'setStatus', value: 'repository context refreshed' })
+      dispatch(failed.length > 0
+        ? {
+          type: 'setStatus',
+          value: `Couldn't refresh ${describeFailedSections(failed)}; showing the last loaded data. Press r to retry.`,
+          kind: 'warning',
+        }
+        : { type: 'setStatus', value: 'repository context refreshed' })
     }
   }, [dispatch, git, runtimesLength, setContext, setContextStatus, setPrDiffRefreshToken, stateRef])
 

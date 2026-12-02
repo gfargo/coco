@@ -110,7 +110,7 @@ import { addOrEditCommitNote } from '../../../git/notesActions'
 import { ApplyHunkTarget, applyHunkPatch } from '../../../git/hunkActions'
 import { addWorktree, parseAddWorktreeInput, removeWorktree, removeWorktreeAndBranch } from '../../../git/worktreeActions'
 import { rebaseOnto } from '../../../git/rebaseActions'
-import { abortOperation, continueOperation, isOperationConflictError, resolveConflictKeepCurrentBranch, resolveConflictKeepIncoming, stageConflictResolved } from '../../../git/operationActions'
+import { abortOperation, continueOperation, isOperationConflictError, findConflictMarkerLine, resolveConflictKeepCurrentBranch, resolveConflictKeepIncoming, stageConflictResolved } from '../../../git/operationActions'
 import { getForgeActions } from '../../../git/forgeActions'
 import {
     stageAll,
@@ -1327,7 +1327,20 @@ export function useWorkflowAction(
         if (!path) return { ok: false, message: 'No conflict file selected' }
         return resolveConflictKeepIncoming(git, context.operation?.operation ?? 'none', path)
       },
+      // `s` stages the file as-is, which marks the conflict resolved. With
+      // markers still in it that would commit `<<<<<<<` lines, so ask
+      // first; the confirm runs the `-with-markers` variant below.
       'resolve-conflict-stage': async () => {
+        const path = payload?.trim()
+        if (!path) return { ok: false, message: 'No conflict file selected' }
+        const markerLine = await findConflictMarkerLine(git, path)
+        if (markerLine !== undefined) {
+          dispatch({ type: 'setPendingConfirmation', value: 'resolve-conflict-stage-with-markers', payload: path })
+          return { ok: false, message: `${path} still has a conflict marker at line ${markerLine}` }
+        }
+        return stageConflictResolved(git, path)
+      },
+      'resolve-conflict-stage-with-markers': async () => {
         const path = payload?.trim()
         if (!path) return { ok: false, message: 'No conflict file selected' }
         return stageConflictResolved(git, path)
