@@ -95,6 +95,63 @@ describe('installTerminalLifecycle mouse mode (OSS-1608)', () => {
   })
 })
 
+describe('external SIGINT / SIGQUIT', () => {
+  // Raw mode makes Ctrl+C a keystroke, so these signals come from outside
+  // (or from a Ctrl+C typed into an editor). Without handlers Node exited
+  // with raw mode on and the alt screen up.
+  it.each([
+    ['SIGINT', 130],
+    ['SIGQUIT', 131],
+  ] as const)('restores the terminal and exits on %s', (signal, code) => {
+    const output = makeOutput()
+    const input = makeInput()
+    const unmount = jest.fn()
+    const exitSpy = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    const lifecycle = installTerminalLifecycle({ input, output: output.stream, instance: { unmount } })
+
+    process.emit(signal)
+
+    expect(unmount).toHaveBeenCalled()
+    expect(output.written).toContain('\x1b[?1049l')
+    expect(exitSpy).toHaveBeenCalledWith(code)
+    lifecycle.dispose()
+    exitSpy.mockRestore()
+  })
+
+  it('ignores SIGINT while an editor owns the terminal', () => {
+    // A Ctrl+C typed into the editor reaches the whole foreground group.
+    const output = makeOutput()
+    const input = makeInput()
+    const unmount = jest.fn()
+    const exitSpy = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    const lifecycle = installTerminalLifecycle({
+      input,
+      output: output.stream,
+      instance: { unmount },
+      isTerminalHandedOff: () => true,
+    })
+
+    process.emit('SIGINT')
+
+    expect(unmount).not.toHaveBeenCalled()
+    expect(exitSpy).not.toHaveBeenCalled()
+    lifecycle.dispose()
+    exitSpy.mockRestore()
+  })
+
+  it('removes the handlers on dispose', () => {
+    const before = process.listenerCount('SIGINT')
+    const lifecycle = installTerminalLifecycle({
+      input: makeInput(),
+      output: makeOutput().stream,
+      instance: { unmount: jest.fn() },
+    })
+    expect(process.listenerCount('SIGINT')).toBe(before + 1)
+    lifecycle.dispose()
+    expect(process.listenerCount('SIGINT')).toBe(before)
+  })
+})
+
 // #2206: an unhandled rejection used to end the session, and with it any
 // commit draft in progress. The handlers are registered with process.on, so the
 // tests read them off a spy and call them directly rather than emitting a real

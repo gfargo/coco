@@ -74,6 +74,13 @@ export type TerminalLifecycleOptions = {
    * byte-identical to before mouse support existed.
    */
   mouse?: boolean
+  /**
+   * True while another program owns the terminal (an editor or pinentry,
+   * plus a short grace period after). A Ctrl+C typed there goes to the
+   * whole foreground process group, so coco sees a SIGINT that was meant
+   * for the child; it is ignored instead of ending the session.
+   */
+  isTerminalHandedOff?: () => boolean
 }
 
 export type TerminalLifecycle = {
@@ -220,6 +227,19 @@ export function installTerminalLifecycle(
     restoreTerminal()
     process.exit(129)
   }
+  // Raw mode turns Ctrl+C into a keystroke, so a SIGINT here comes from
+  // outside (`kill -INT`, a process manager) or from a Ctrl+C typed while
+  // an editor had the terminal in cooked mode. Without a handler Node exited
+  // with raw mode still on and the alt screen up.
+  const onSigint = (): void => {
+    if (options.isTerminalHandedOff?.()) return
+    restoreTerminal()
+    process.exit(130)
+  }
+  const onSigquit = (): void => {
+    restoreTerminal()
+    process.exit(131)
+  }
 
   process.on('uncaughtException', onUncaughtException)
   process.on('unhandledRejection', onUnhandledRejection)
@@ -227,6 +247,8 @@ export function installTerminalLifecycle(
   process.on('SIGCONT', onSigcont)
   process.on('SIGTERM', onSigterm)
   process.on('SIGHUP', onSighup)
+  process.on('SIGINT', onSigint)
+  process.on('SIGQUIT', onSigquit)
 
   return {
     dispose: (): void => {
@@ -236,6 +258,8 @@ export function installTerminalLifecycle(
       process.off('SIGCONT', onSigcont)
       process.off('SIGTERM', onSigterm)
       process.off('SIGHUP', onSighup)
+      process.off('SIGINT', onSigint)
+      process.off('SIGQUIT', onSigquit)
       // Clean exit (user quit normally) never goes through
       // `restoreTerminal` — Ink's own unmount handles alt-screen/cursor,
       // but it has no notion of mouse mode, so this is the only path
