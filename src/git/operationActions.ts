@@ -1,4 +1,6 @@
 import { execFile } from 'child_process'
+import { promises as fs } from 'fs'
+import * as nodePath from 'path'
 import { promisify } from 'util'
 import { SimpleGit } from 'simple-git'
 import { BranchActionResult } from './branchActions'
@@ -231,6 +233,28 @@ export function resolveConflictKeepIncoming(
   return operation === 'rebase'
     ? resolveConflictOurs(git, path)
     : resolveConflictTheirs(git, path)
+}
+
+// A conflict block opens with `<<<<<<< <label>` and closes with
+// `>>>>>>> <label>`. `=======` alone is too common (Markdown underlines,
+// banner comments) to count.
+const CONFLICT_MARKER_LINE = /^(?:<{7}|>{7})(?: |$)/
+
+/**
+ * The 1-based line of the first `<<<<<<<` / `>>>>>>>` marker left in a
+ * conflicted file, or `undefined` when there is none or the file can't be
+ * read (deleted on one side, a directory, a permissions error). Staging is
+ * then left to git, as before.
+ */
+export async function findConflictMarkerLine(git: SimpleGit, path: string): Promise<number | undefined> {
+  try {
+    const root = (await git.revparse(['--show-toplevel'])).trim()
+    const text = await fs.readFile(nodePath.join(root, path), 'utf8')
+    const index = text.split(/\r?\n/).findIndex((line) => CONFLICT_MARKER_LINE.test(line))
+    return index === -1 ? undefined : index + 1
+  } catch {
+    return undefined
+  }
 }
 
 export function stageConflictResolved(

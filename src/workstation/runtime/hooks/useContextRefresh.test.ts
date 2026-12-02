@@ -7,7 +7,10 @@
  * `refreshWorktreeContext` caller, current and future, gets the reload
  * signal automatically instead of each call site having to remember it.
  */
-import { loadLogInkContext, useContextRefresh, type UseContextRefreshDeps } from './useContextRefresh'
+import { describeFailedSections, loadLogInkContext, loadLogInkContextSections, useContextRefresh, type UseContextRefreshDeps } from './useContextRefresh'
+import { mergeRefreshedContext } from '../../chrome/context'
+import { createLogInkState } from '../inkViewModel'
+import type { LogInkContext } from '../types'
 import { getWorktreeOverview } from '../../../git/statusData'
 import { getForgePullRequestOverview } from '../../../git/forgeActions'
 import { getProviderOverview } from '../../../git/providerData'
@@ -366,5 +369,80 @@ describe('useContextRefresh / loadLogInkContext — refresh-storm trimming (#220
     const update = setContext.mock.calls.map(([arg]) => arg).find((arg) => typeof arg === 'function')
     const loaded = { issueList: { issues: [] }, pullRequestList: { pullRequests: [] } } as never
     expect(update(loaded)).toMatchObject({ issueList: { issues: [] }, pullRequestList: { pullRequests: [] } })
+  })
+})
+
+// A section whose fetch throws used to come back as `undefined`, and the
+// refresh's `{...previous, ...next}` merge wrote that over the last good
+// data: one held index.lock made the Stash view say "No stashes" and
+// Branches say "No local branches". Failed sections are now left out.
+describe('loadLogInkContextSections — a failed section keeps the last good data', () => {
+  function makeGit() {
+    return {
+      raw: jest.fn().mockImplementation(async (args: string[]) => {
+        if (args[0] === 'branch') return 'main\n'
+        if (args[0] === 'config') throw new Error('no config')
+        return ''
+      }),
+      revparse: jest.fn().mockResolvedValue('/tmp/fake-repo'),
+    } as never
+  }
+
+  beforeEach(() => {
+    getWorktreeOverviewMock.mockReset()
+    getWorktreeOverviewMock.mockRejectedValue(new Error("fatal: Unable to create '.git/index.lock': File exists."))
+    getForgePullRequestOverviewMock.mockReset()
+    getProviderOverviewMock.mockReset()
+  })
+
+  it('reports the failed section and leaves it out of the context', async () => {
+    const { context, failed } = await loadLogInkContextSections(makeGit(), { silent: true })
+
+    expect(failed).toEqual(['worktree'])
+    expect(Object.prototype.hasOwnProperty.call(context, 'worktree')).toBe(false)
+  })
+
+  it('so merging onto the previous context keeps the previous value', async () => {
+    const previousWorktree = { files: [{ path: 'src/app.ts' }] } as unknown as LogInkContext['worktree']
+    const { context } = await loadLogInkContextSections(makeGit(), { silent: true })
+    const merged = mergeRefreshedContext<LogInkContext>({ worktree: previousWorktree }, context)
+
+    expect(merged.worktree).toBe(previousWorktree)
+  })
+
+  it('keeps a loader that legitimately resolves undefined (it is an answer, not a failure)', async () => {
+    getForgePullRequestOverviewMock.mockResolvedValue(undefined as never)
+    getProviderOverviewMock.mockResolvedValue(undefined as never)
+    const { context, failed } = await loadLogInkContextSections(makeGit(), { silent: false })
+
+    expect(failed).not.toContain('pullRequest')
+    expect(Object.prototype.hasOwnProperty.call(context, 'pullRequest')).toBe(true)
+    expect(context.pullRequest).toBeUndefined()
+  })
+
+  it('a manual refresh says what it could not read instead of "refreshed"', async () => {
+    const deps = baseDeps({
+      git: makeGit(),
+      stateRef: { current: createLogInkState([]) },
+    })
+    const { refreshContext } = useContextRefresh(fakeReact(), deps)
+
+    await refreshContext()
+
+    const statuses = (deps.dispatch as jest.Mock).mock.calls.map(([action]) => action)
+    expect(statuses).toContainEqual(expect.objectContaining({
+      type: 'setStatus',
+      kind: 'warning',
+      value: expect.stringContaining("Couldn't refresh working tree status"),
+    }))
+    expect(statuses).not.toContainEqual(expect.objectContaining({ value: 'repository context refreshed' }))
+  })
+})
+
+describe('describeFailedSections', () => {
+  it('joins section names in plain English', () => {
+    expect(describeFailedSections(['stashes'])).toBe('stashes')
+    expect(describeFailedSections(['stashes', 'tags'])).toBe('stashes and tags')
+    expect(describeFailedSections(['stashes', 'tags', 'remotes'])).toBe('stashes, tags and remotes')
   })
 })

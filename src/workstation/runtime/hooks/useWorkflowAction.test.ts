@@ -6,7 +6,7 @@ import { checkoutBranch, checkoutBranchByName, deleteBranches, pullCurrentBranch
 import { cherryPickCommit, cherryPickRange, cherryPickCommits, autosquashRebase } from '../../../git/historyActions'
 import { createStash, dropStashes, restoreStash } from '../../../git/stashActions'
 import { addOrEditCommitNote } from '../../../git/notesActions'
-import { continueOperation } from '../../../git/operationActions'
+import { continueOperation, findConflictMarkerLine, stageConflictResolved } from '../../../git/operationActions'
 import { useWorkflowAction, type UseWorkflowActionDeps } from './useWorkflowAction'
 
 /**
@@ -69,6 +69,8 @@ jest.mock('../../../git/operationActions', () => {
   return {
     ...actual,
     continueOperation: jest.fn(),
+    findConflictMarkerLine: jest.fn(),
+    stageConflictResolved: jest.fn(),
   }
 })
 
@@ -2447,5 +2449,61 @@ describe('add-worktree (#2214)', () => {
     await runWorkflowAction('add-worktree', 'feat/x')
 
     expect(raw).not.toHaveBeenCalled()
+  })
+})
+
+// `s` in the conflicts view stages the file as-is, marking the conflict
+// resolved. With `<<<<<<<` lines still in it, it now asks first.
+describe('resolve-conflict-stage checks for leftover conflict markers', () => {
+  const findMarkerMock = findConflictMarkerLine as jest.MockedFunction<typeof findConflictMarkerLine>
+  const stageMock = stageConflictResolved as jest.MockedFunction<typeof stageConflictResolved>
+
+  beforeEach(() => {
+    findMarkerMock.mockReset()
+    stageMock.mockReset()
+    stageMock.mockResolvedValue({ ok: true, message: 'Staged src/api.ts (marked resolved)' })
+  })
+
+  function useRun(id: string) {
+    const harness = createHookHarness()
+    const dispatch = jest.fn()
+    harness.beginRender()
+    const { runWorkflowAction } = useWorkflowAction(harness.React, createDeps({ dispatch }))
+    return { dispatch, done: runWorkflowAction(id, 'src/api.ts') }
+  }
+
+  it('stages straight away when the markers are gone', async () => {
+    findMarkerMock.mockResolvedValue(undefined)
+    const { dispatch, done } = useRun('resolve-conflict-stage')
+    await done
+
+    expect(stageMock).toHaveBeenCalledWith(expect.anything(), 'src/api.ts')
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'setPendingConfirmation' }))
+  })
+
+  it('does not stage, and asks, when a marker is left', async () => {
+    findMarkerMock.mockResolvedValue(12)
+    const { dispatch, done } = useRun('resolve-conflict-stage')
+    await done
+
+    expect(stageMock).not.toHaveBeenCalled()
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'setPendingConfirmation',
+      value: 'resolve-conflict-stage-with-markers',
+      payload: 'src/api.ts',
+    })
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'setStatus',
+      kind: 'error',
+      value: 'src/api.ts still has a conflict marker at line 12',
+    }))
+  })
+
+  it('stages after the user confirms', async () => {
+    const { done } = useRun('resolve-conflict-stage-with-markers')
+    await done
+
+    expect(findMarkerMock).not.toHaveBeenCalled()
+    expect(stageMock).toHaveBeenCalledWith(expect.anything(), 'src/api.ts')
   })
 })

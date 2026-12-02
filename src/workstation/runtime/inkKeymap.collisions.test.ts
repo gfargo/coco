@@ -131,6 +131,7 @@ describe('LOG_INK_KEY_BINDINGS collision guard', () => {
       'resolve-conflict-ours',
       'resolve-conflict-theirs',
       'resolve-conflict-stage',
+      'resolve-conflict-stage-with-markers',
       'resolve-conflict-open-diff',
       'continue-operation',
       'cherry-pick-commit',

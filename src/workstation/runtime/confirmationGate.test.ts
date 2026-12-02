@@ -55,3 +55,34 @@ describe('needsConfirmation (#1867)', () => {
     expect(needsConfirmation(workflow, { id: 'drop-stash' }, state)).toBe(true)
   })
 })
+
+// Conflicts view: `u` / `U` check out one side over the working-tree file and
+// stage it, so a resolution made by hand with `o` was lost on one keystroke.
+describe('conflict resolution needs a y/n', () => {
+  it.each(['resolve-conflict-theirs', 'resolve-conflict-ours'])('%s is held behind the overlay', (id) => {
+    const workflow = getLogInkWorkflowActionById(id)
+    expect(needsConfirmation(workflow, { id, payload: 'src/api.ts' } as never, createLogInkState([]))).toBe(true)
+  })
+
+  it.each([
+    ['resolve-conflict-theirs', 'with the incoming version'],
+    ['resolve-conflict-ours', "with your branch's version"],
+  ])('%s names the file and the side in its warning', (id, side) => {
+    const workflow = getLogInkWorkflowActionById(id)
+    const state = { ...createLogInkState([]), pendingConfirmationId: id, pendingConfirmationPayload: 'src/api.ts' }
+    const warning = typeof workflow?.warning === 'function' ? workflow.warning(state) : workflow?.warning
+
+    expect(warning).toContain('src/api.ts')
+    expect(warning).toContain(side)
+    expect(warning).toContain('Edits you made to it are lost')
+  })
+
+  it('staging as-is stays a single key; the marker check asks only when markers remain', () => {
+    expect(needsConfirmation(getLogInkWorkflowActionById('resolve-conflict-stage'), { id: 'resolve-conflict-stage' }, createLogInkState([]))).toBe(false)
+    expect(needsConfirmation(
+      getLogInkWorkflowActionById('resolve-conflict-stage-with-markers'),
+      { id: 'resolve-conflict-stage-with-markers' },
+      createLogInkState([]),
+    )).toBe(true)
+  })
+})
