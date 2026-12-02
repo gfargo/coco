@@ -422,10 +422,12 @@ describe('commit command', () => {
   // `coco init` writes mode: interactive. With stdout redirected the run used
   // to prompt into the file; it must print the message and must not commit.
   it('prints instead of committing when mode is interactive but stdout is not a terminal', async () => {
-    const stdoutTTY = process.stdout.isTTY
-    const stdinTTY = process.stdin.isTTY
-    Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true })
-    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true })
+    // Restore the exact descriptors afterwards: other suites in the same
+    // worker assign isTTY directly and need it writable.
+    const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+    const stdinTTY = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY')
+    Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true, writable: true })
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true, writable: true })
     try {
       argv.interactive = undefined as unknown as boolean
       mockLoadConfig.mockReturnValue({
@@ -448,8 +450,13 @@ describe('commit command', () => {
       expect(mockHandleResult).toHaveBeenCalledWith(expect.objectContaining({ mode: 'stdout' }))
       expect(mockCreateCommit).not.toHaveBeenCalled()
     } finally {
-      Object.defineProperty(process.stdout, 'isTTY', { value: stdoutTTY, configurable: true })
-      Object.defineProperty(process.stdin, 'isTTY', { value: stdinTTY, configurable: true })
+      for (const [stream, descriptor] of [
+        [process.stdout, stdoutTTY],
+        [process.stdin, stdinTTY],
+      ] as const) {
+        if (descriptor) Object.defineProperty(stream, 'isTTY', descriptor)
+        else delete (stream as { isTTY?: boolean }).isTTY
+      }
     }
   })
 
