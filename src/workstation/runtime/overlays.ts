@@ -20,7 +20,7 @@ import type * as ReactTypes from 'react'
 import { deriveGitignoreOptions } from '../chrome/gitignore'
 import { clampListWindowStart, measureColumnWidth } from '../chrome/layout'
 import { pickThemedSpinnerFrame } from '../chrome/spinner'
-import { cellWidth, padCells, truncateCells } from '../chrome/text'
+import { cellWidth, padCells, truncateCells, wrapCells } from '../chrome/text'
 import type { LogInkTheme } from '../chrome/theme'
 import { THEME_PRESET_COLORS } from '../chrome/theme'
 import { pickWorkstationGlyph } from '../chrome/glyphs'
@@ -166,6 +166,21 @@ export function describeConfirmationTarget(
   return undefined
 }
 
+/**
+ * One Text row per wrapped line. Confirm and choice copy used to be cut to
+ * one row, so the part of a warning that says what you lose ("Edits you made
+ * to it are lost.") fell off the end even in a wide inspector.
+ */
+function wrappedText(
+  h: typeof ReactTypes.createElement,
+  Text: LogInkComponents['Text'],
+  props: Record<string, unknown> | undefined,
+  value: string,
+  width: number,
+): ReactTypes.ReactElement[] {
+  return wrapCells(value, width).map((line) => h(Text, props, line))
+}
+
 export function renderConfirmationPanel(
   h: typeof ReactTypes.createElement,
   components: LogInkComponents,
@@ -202,9 +217,9 @@ export function renderConfirmationPanel(
     paddingX: 1,
   },
   h(Text, { bold: true }, panelTitle('Confirm', focused)),
-  h(Text, undefined, truncateCells(label, width - 4)),
-  ...(target ? [h(Text, { bold: true }, truncateCells(`\u2192 ${target}`, width - 4))] : []),
-  h(Text, { dimColor: true }, truncateCells(warning, width - 4)),
+  ...wrappedText(h, Text, undefined, label, width - 4),
+  ...(target ? wrappedText(h, Text, { bold: true }, `\u2192 ${target}`, width - 4) : []),
+  ...wrappedText(h, Text, { dimColor: true }, warning, width - 4),
   h(Text, undefined, ''),
   h(Text, undefined, 'Press y to confirm or n/Esc to cancel.'))
 }
@@ -233,8 +248,8 @@ export function renderChoicePanel(
     paddingX: 1,
   },
   h(Text, { bold: true }, panelTitle('Choose', focused)),
-  h(Text, undefined, truncateCells(prompt.title, width - 4)),
-  ...(prompt.warning ? [h(Text, { dimColor: true }, truncateCells(prompt.warning, width - 4))] : []),
+  ...wrappedText(h, Text, undefined, prompt.title, width - 4),
+  ...(prompt.warning ? wrappedText(h, Text, { dimColor: true }, prompt.warning, width - 4) : []),
   h(Text, undefined, ''),
   ...prompt.options.map((option) => h(Text, {
     key: `choice-${prompt.id}-${option.key}`,
