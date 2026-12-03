@@ -756,3 +756,33 @@ describe('view-keys overlay label column survives a longer-than-English label (O
   })
 })
 
+
+describe('confirmation copy wraps instead of truncating', () => {
+  const components: LogInkComponents = { Box, Text }
+
+  // Pressing U in the conflicts view showed "Replaces src/widget.ts with
+  // your branch's ver…" even at 185 columns: the sentence about losing
+  // edits never appeared.
+  it('shows the whole keep-yours warning in a narrow inspector', () => {
+    const state = {
+      ...createLogInkState([]),
+      pendingConfirmationId: 'resolve-conflict-ours',
+      pendingConfirmationPayload: 'src/widget.ts',
+    }
+    const text = flattenText(renderConfirmationPanel(createElement, components, state, {}, 28, theme, false))
+    expect(text).not.toContain('\u2026')
+    expect(text.replace(/\s+/g, ' ')).toContain('Edits you made to it are lost.')
+  })
+
+  it('wraps a long choice prompt warning', () => {
+    const prompt = {
+      id: 'test-choice',
+      title: 'Pick one',
+      warning: 'This warning is long enough that a narrow panel has to wrap it onto several rows.',
+      options: [{ key: 'a', label: 'Apply' }],
+    }
+    const text = flattenText(renderChoicePanel(createElement, components, prompt as never, 24, theme, false))
+    expect(text).not.toContain('\u2026')
+    expect(text.replace(/\s+/g, ' ')).toContain('onto several rows.')
+  })
+})
