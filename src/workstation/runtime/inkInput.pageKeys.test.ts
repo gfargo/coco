@@ -104,9 +104,23 @@ describe('PgUp / PgDn on list views (#2203)', () => {
       ])
     })
 
-    it('a list view with no rows falls back like before', () => {
+    // The old fallback paged the hidden history list behind the view.
+    it('a list view with no rows swallows the key', () => {
       const events = getLogInkInputEvents(view('branches'), '', { pageDown: true }, { branchCount: 0 })
-      expect(events).toEqual([{ type: 'action', action: { type: 'page', delta: 10 } }])
+      expect(events).toEqual([])
+    })
+
+    it.each(['pull-request', 'bisect'] as const)('%s does not move the hidden history cursor', (name) => {
+      for (const [input, key] of [['j', {}], ['k', {}], ['', { pageDown: true }], ['', { pageUp: true }], ['', { end: true }]] as const) {
+        const events = getLogInkInputEvents(view(name), input, key as never, {})
+        expect(events).not.toContainEqual(expect.objectContaining({
+          action: expect.objectContaining({ type: expect.stringMatching(/^(move|page|moveToTop|moveToBottom)$/) }),
+        }))
+      }
+    })
+
+    it('history still moves its own cursor', () => {
+      expect(getLogInkInputEvents(view('history'), 'j', {}, {})).toEqual([{ type: 'action', action: { type: 'move', delta: 1 } }])
     })
 
     it('blame keeps its own paging', () => {

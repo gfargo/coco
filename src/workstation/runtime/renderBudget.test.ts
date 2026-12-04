@@ -510,6 +510,14 @@ const SURFACES: SurfaceEntry[] = [
                 isDraft: false,
                 headRefName: MODERATE_BRANCH,
                 baseRefName: 'main',
+                // Enough checks and body to overflow a budget that ignores
+                // the fixed rows (80x24 with 5+ checks pushed the footer).
+                statusCheckRollup: times(8, (i) => ({
+                  name: `${EMOJI_CJK} ${LONG_PATH} check ${i}`,
+                  status: 'COMPLETED',
+                  conclusion: i % 3 === 0 ? 'FAILURE' : 'SUCCESS',
+                })),
+                body: times(40, (i) => `${EMOJI_CJK} body line ${i}`).join('\n'),
               },
             },
           },

@@ -23,6 +23,7 @@ import { setAsciiDialect } from '../chrome/text'
 import { installTerminalLifecycle, type SuspendTerminal } from '../chrome/terminalLifecycle'
 import { registerTerminalHandoff } from '../../lib/simple-git/signingHandover'
 import { summarizeError, writeCrashLog } from '../../lib/utils/crashLog'
+import { installStderrCapture } from '../chrome/stderrCapture'
 import { createErrorBoundary, type RecoveryRef } from './errorBoundary'
 import { isTerminalHandedOff, registerHandoffHost, runWithTerminalHandedOff, type SuspendTerminalFor } from './editorHandoff'
 import { canStartLogInkTui, getLogInkRenderOptions } from '../chrome/terminal'
@@ -183,6 +184,17 @@ export async function startInkInteractiveLog(
     recoveryRef,
   }))
   const instance = ink.render(app, getLogInkRenderOptions({ input, output, error, ascii: theme.ascii }))
+  // Library errors (`Logger.error`, `console.error`) go on the status line
+  // instead of over the frame. Before the app can report them they pass
+  // through, so nothing is lost.
+  const restoreStderr = installStderrCapture({
+    onMessage: (message) => {
+      const report = reportErrorRef.current
+      if (!report) return false
+      report(message)
+      return true
+    },
+  })
 
   const lifecycle = installTerminalLifecycle({
     input,
@@ -222,6 +234,7 @@ export async function startInkInteractiveLog(
   try {
     await instance.waitUntilExit()
   } finally {
+    restoreStderr()
     registerTerminalHandoff(undefined)
     registerHandoffHost(undefined)
     lifecycle.dispose()

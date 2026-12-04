@@ -56,6 +56,25 @@ function triageListFailure(error: unknown, fallbackMessage: string): {
   }
 }
 
+/**
+ * Cached triage lists a manual refresh asked to fetch again. The refresh
+ * keeps the old list on screen (a copy, so the loader effect re-runs) and
+ * marks it here, instead of clearing it and flashing "Loading" over a
+ * list that was fine a moment ago.
+ */
+const forgeListsToRefetch = new WeakSet<object>()
+
+export function markForgeListForRefetch<T extends object | undefined>(list: T): T {
+  if (!list) return list
+  const copy = { ...list }
+  forgeListsToRefetch.add(copy)
+  return copy as T
+}
+
+export function needsForgeListFetch(list: unknown): boolean {
+  return !list || (typeof list === 'object' && forgeListsToRefetch.has(list as object))
+}
+
 // ── Issue Triage ──────────────────────────────────────────────────────────────
 
 export type UseIssueTriageHydrationDeps = {
@@ -93,7 +112,7 @@ export function useIssueTriageHydration(
   // Loader: fetch when the view is active and no cached data exists.
   React.useEffect(() => {
     if (activeView !== 'issues') return
-    if (issueList) return
+    if (!needsForgeListFetch(issueList)) return
     const issuedAtDepth = frameDepth
     let active = true
     setContextStatus(
@@ -185,7 +204,7 @@ export function usePullRequestTriageHydration(
   // Loader: fetch when the view is active and no cached data exists.
   React.useEffect(() => {
     if (activeView !== 'pull-request-triage') return
-    if (pullRequestList) return
+    if (!needsForgeListFetch(pullRequestList)) return
     const issuedAtDepth = frameDepth
     let active = true
     setContextStatus(

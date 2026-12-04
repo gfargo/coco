@@ -168,8 +168,44 @@ export function listMoveEvents(
     if (navigator.isTarget(state) && count) {
       return [moveEvent(navigator, state, context, count, delta)]
     }
+    if (ownsEmptyMainList(navigator, state, count)) return []
   }
   return undefined
+}
+
+/**
+ * The view's own list is empty. The key is swallowed rather than falling
+ * through to the generic history move, which moved the HISTORY cursor
+ * behind the view and changed what the inspector showed. An empty sidebar
+ * tab still falls through: there ↑/↓ cycle the tabs.
+ */
+function ownsEmptyMainList(navigator: ListNavigator, state: LogInkState, count: number | undefined): boolean {
+  return !count && state.focus !== 'sidebar' && navigator.isTarget(state)
+}
+
+/**
+ * Views that cover the history list: a generic `move` / `page` / edge jump
+ * there would move a cursor the user can't see (design review 2026-12).
+ * History-backed views (history, diff, status, compose, …) are not here.
+ */
+const VIEWS_HIDING_HISTORY: ReadonlySet<LogInkState['activeView']> = new Set<LogInkState['activeView']>([
+  'branches',
+  'tags',
+  'stash',
+  'reflog',
+  'remotes',
+  'submodules',
+  'issues',
+  'pull-request-triage',
+  'worktrees',
+  'pull-request',
+  'bisect',
+  'changelog',
+])
+
+/** True when a fallback history move would act on a hidden list. */
+export function historyCursorHidden(state: LogInkState): boolean {
+  return state.focus !== 'sidebar' && VIEWS_HIDING_HISTORY.has(state.activeView)
 }
 
 /**
@@ -186,6 +222,7 @@ export function listEdgeEvents(
     if (navigator.isTarget(state) && count) {
       return [moveEvent(navigator, state, context, count, sign * count)]
     }
+    if (ownsEmptyMainList(navigator, state, count)) return []
   }
   return undefined
 }

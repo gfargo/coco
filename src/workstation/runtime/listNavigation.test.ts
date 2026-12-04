@@ -50,10 +50,12 @@ describe('LIST_NAVIGATORS (#2219)', () => {
     ])
   })
 
-  it.each(LISTS)('$name: an empty list produces no event', ({ state, context }) => {
+  // An empty list swallows the key (design review 2026-12): falling through
+  // moved the hidden HISTORY cursor and changed the inspector behind the view.
+  it.each(LISTS)('$name: an empty list swallows the key instead of moving history', ({ state, context }) => {
     const empty = Object.fromEntries(Object.keys(context).map((key) => [key, key.endsWith('Count') ? 0 : []]))
-    expect(listMoveEvents(state, empty as LogInkInputContext, 1)).toBeUndefined()
-    expect(listEdgeEvents(state, empty as LogInkInputContext, 1)).toBeUndefined()
+    expect(listMoveEvents(state, empty as LogInkInputContext, 1)).toEqual([])
+    expect(listEdgeEvents(state, empty as LogInkInputContext, 1)).toEqual([])
   })
 
   it('does not move a list that is not the active target', () => {
