@@ -514,11 +514,11 @@ describe('renderFooter', () => {
       expect(ctx).toContain('P push')
     })
 
-    it('preserves enter checkout as the leading action hint', () => {
+    it('preserves c checkout as the leading action hint', () => {
       const ctx = contextualText(renderBranches())
-      expect(ctx).toContain('enter checkout')
-      // enter checkout should appear before the new operation hints
-      const checkoutIdx = ctx.indexOf('enter checkout')
+      expect(ctx).toContain('c checkout')
+      // c checkout should appear before the new operation hints
+      const checkoutIdx = ctx.indexOf('c checkout')
       const mergeIdx = ctx.indexOf('M merge')
       expect(checkoutIdx).toBeLessThan(mergeIdx)
     })
@@ -536,7 +536,7 @@ describe('renderFooter', () => {
       // At 80 columns the leading movement + checkout hints survive;
       // the tail (lower-priority ops) gets dropped to fit the row.
       expect(ctx).toContain('↑/↓ branches')
-      expect(ctx).toContain('enter checkout')
+      expect(ctx).toContain('c checkout')
       // Tail hints like yank / sort are dropped before the essential ops.
       expect(ctx).not.toContain('y yank')
     })
@@ -549,7 +549,7 @@ describe('renderFooter', () => {
 
     it('leaves g? more out rather than drop a real hint at 80 columns', () => {
       const ctx = contextualText(renderBranches(80))
-      expect(ctx).toContain('enter checkout')
+      expect(ctx).toContain('c checkout')
       expect(ctx).not.toContain('g? more')
     })
 

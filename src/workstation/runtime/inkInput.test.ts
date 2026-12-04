@@ -1034,15 +1034,94 @@ describe('log Ink input interactions', () => {
     })
   })
 
-  describe('r rebase-onto on the branches view (#0.71)', () => {
-    // `r` is the global refresh everywhere — on the branches view it is
-    // intercepted FIRST to mean "rebase current onto cursored ref",
-    // routed through the y-confirm gate with a warning naming both
-    // branches. Guards short-circuit a self-rebase / detached HEAD.
+  describe('key consistency (D delete, c checkout, Enter detail, / gating)', () => {
+    const base = { branchCount: 3, tagCount: 2, stashCount: 2, remoteCount: 2 }
+    const confirm = (value: string) => [{ type: 'action', action: { type: 'setPendingConfirmation', value } }]
 
-    it('routes r to the rebase-onto confirmation with a branch-naming warning', () => {
+    it.each([
+      ['tags', 'delete-tag'],
+      ['stash', 'drop-stash'],
+      ['remotes', 'remote-remove'],
+    ])('D deletes the cursored item on the %s view', (view, id) => {
+      const state = createLogInkState(rows, { activeView: view as never })
+      expect(getLogInkInputEvents(state, 'D', {}, base)).toEqual(confirm(id))
+    })
+
+    it.each([
+      ['tags', 'T', 'delete-tag'],
+      ['stash', 'X', 'drop-stash'],
+      ['remotes', 'x', 'remote-remove'],
+    ])('the old %s key %s still works', (view, key, id) => {
+      const state = createLogInkState(rows, { activeView: view as never })
+      expect(getLogInkInputEvents(state, key, {}, base)).toEqual(confirm(id))
+    })
+
+    it('D on an empty tags view does not fall through to delete-branch', () => {
+      const state = createLogInkState(rows, { activeView: 'tags' })
+      expect(getLogInkInputEvents(state, 'D', {}, { ...base, tagCount: 0 })).toEqual([])
+    })
+
+    it('c checks out the cursored branch', () => {
       const state = createLogInkState(rows, { activeView: 'branches' })
-      const events = getLogInkInputEvents(state, 'r', {}, {
+      expect(getLogInkInputEvents(state, 'c', {}, base)).toEqual([{ type: 'runWorkflowAction', id: 'checkout-branch' }])
+    })
+
+    it('Enter on a branch opens the compare diff against the current branch', () => {
+      const state = createLogInkState(rows, { activeView: 'branches' })
+      const events = getLogInkInputEvents(state, '', { return: true }, {
+        ...base,
+        currentBranch: 'main',
+        branchSelectedShortName: 'feature',
+      })
+      expect(events[0]).toEqual({
+        type: 'action',
+        action: {
+          type: 'navigateOpenDiffForCompare',
+          base: { kind: 'branch', ref: 'main', label: 'main' },
+          head: { kind: 'branch', ref: 'feature', label: 'feature' },
+        },
+      })
+      expect(events).not.toContainEqual({ type: 'runWorkflowAction', id: 'checkout-branch' })
+    })
+
+    it('Enter on the current branch says so instead of comparing it with itself', () => {
+      const state = createLogInkState(rows, { activeView: 'branches' })
+      const [event] = getLogInkInputEvents(state, '', { return: true }, {
+        ...base,
+        currentBranch: 'main',
+        branchSelectedShortName: 'main',
+      })
+      expect(event).toMatchObject({ action: { type: 'setStatus', kind: 'warning' } })
+    })
+
+    it.each(['status', 'diff', 'conflicts', 'blame', 'file-history', 'compose', 'bisect', 'pull-request', 'changelog'])(
+      '/ is refused on the %s view',
+      (view) => {
+        const state = createLogInkState(rows, { activeView: view as never })
+        expect(getLogInkInputEvents(state, '/', {}, {})).toEqual([
+          { type: 'action', action: { type: 'setStatus', value: `no filter on the ${view} view`, kind: 'warning' } },
+        ])
+      }
+    )
+
+    it.each(['history', 'branches', 'tags', 'stash', 'worktrees', 'reflog', 'issues', 'remotes'])(
+      '/ still opens the filter on the %s view',
+      (view) => {
+        const state = createLogInkState(rows, { activeView: view as never })
+        expect(getLogInkInputEvents(state, '/', {}, {})).toEqual([{ type: 'action', action: { type: 'toggleFilterMode' } }])
+      }
+    )
+  })
+
+  describe('O rebase-onto on the branches view (#0.71)', () => {
+    // `r` is the global refresh everywhere. `O` ("onto") on the branches
+    // view means "rebase current onto cursored ref", routed through the
+    // y-confirm gate with a warning naming both branches. Guards
+    // short-circuit a self-rebase / detached HEAD.
+
+    it('routes O to the rebase-onto confirmation with a branch-naming warning', () => {
+      const state = createLogInkState(rows, { activeView: 'branches' })
+      const events = getLogInkInputEvents(state, 'O', {}, {
         branchCount: 3,
         currentBranch: 'feature',
         branchSelectedShortName: 'main',
@@ -1061,7 +1140,7 @@ describe('log Ink input interactions', () => {
 
     it('blocks a self-rebase with a clear warning instead of confirming', () => {
       const state = createLogInkState(rows, { activeView: 'branches' })
-      const events = getLogInkInputEvents(state, 'r', {}, {
+      const events = getLogInkInputEvents(state, 'O', {}, {
         branchCount: 3,
         currentBranch: 'main',
         branchSelectedShortName: 'main',
@@ -1080,7 +1159,7 @@ describe('log Ink input interactions', () => {
 
     it('blocks a rebase on detached HEAD (no current branch)', () => {
       const state = createLogInkState(rows, { activeView: 'branches' })
-      const events = getLogInkInputEvents(state, 'r', {}, {
+      const events = getLogInkInputEvents(state, 'O', {}, {
         branchCount: 3,
         currentBranch: undefined,
         branchSelectedShortName: 'main',
@@ -1095,6 +1174,15 @@ describe('log Ink input interactions', () => {
           },
         },
       ])
+    })
+
+    it('leaves r as refresh on the branches view', () => {
+      const state = createLogInkState(rows, { activeView: 'branches' })
+      expect(getLogInkInputEvents(state, 'r', {}, {
+        branchCount: 3,
+        currentBranch: 'feature',
+        branchSelectedShortName: 'main',
+      })).toEqual([{ type: 'refreshContext' }])
     })
 
     it('still falls through to the global refresh outside the branches view', () => {
@@ -3270,8 +3358,8 @@ describe('log Ink input interactions', () => {
       expect(state.rebasePlan?.rows.map((r) => r.shortSha)).toEqual(['bbbbbbb', 'aaaaaaa'])
     })
 
-    it('r opens the reword prompt seeded with the subject; submit stages the reword', () => {
-      let state = applyInput(rebaseState(), 'r')
+    it('w opens the reword prompt seeded with the subject; submit stages the reword', () => {
+      let state = applyInput(rebaseState(), 'w')
       expect(state.inputPrompt).toMatchObject({ kind: 'rebase-reword', value: 'feat: one' })
 
       // Append and submit — Enter routes through the prompt handler.
@@ -4397,14 +4485,14 @@ describe('log Ink input interactions', () => {
       expect(events).toEqual([{ type: 'action', action: { type: 'nextSidebarTab' } }])
     })
 
-    it('Enter on sidebar branches with items checks out the cursored branch', () => {
+    it('c on sidebar branches with items checks out the cursored branch', () => {
       const events = getLogInkInputEvents(
         sidebarBranchesState(),
-        '',
-        { return: true },
+        'c',
+        {},
         { branchCount: 3 }
       )
-      // Per-entity Enter handler claims this — pushView stays out of
+      // Per-entity handler claims this — pushView stays out of
       // the way because the user is cursoring through items.
       expect(events).toContainEqual({ type: 'runWorkflowAction', id: 'checkout-branch' })
       expect(events.find((e) =>
@@ -5782,15 +5870,23 @@ describe('log Ink input interactions', () => {
     })
 
     it('Enter on items (not header-focused) still fires the per-entity action', () => {
-      // Sanity check: the existing per-entity Enter path still wins
-      // when the cursor is on items.
+      // Sanity check: the per-entity Enter path still wins when the
+      // cursor is on items. On a branch that is the compare detail.
       const events = getLogInkInputEvents(
         sidebarBranchesState(),
         '',
         { return: true },
-        { branchCount: 5 },
+        { branchCount: 5, currentBranch: 'main', branchSelectedShortName: 'feature' },
       )
-      expect(events).toContainEqual({ type: 'runWorkflowAction', id: 'checkout-branch' })
+      expect(events.find((e) => e.type === 'action' && e.action.type === 'pushView')).toBeUndefined()
+      expect(events[0]).toEqual({
+        type: 'action',
+        action: {
+          type: 'navigateOpenDiffForCompare',
+          base: { kind: 'branch', ref: 'main', label: 'main' },
+          head: { kind: 'branch', ref: 'feature', label: 'feature' },
+        },
+      })
     })
 
     it('does not promote onto the header on empty content tabs', () => {

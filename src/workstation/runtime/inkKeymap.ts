@@ -100,6 +100,7 @@ export type LogInkCommandId =
   | 'workflowUndoLastAction'
   | 'workflowPushTag'
   | 'workflowDeleteRemoteTag'
+  | 'viewCheckoutBranch'
   | 'workflowResolveOurs'
   | 'workflowResolveTheirs'
   | 'workflowResolveStage'
@@ -639,9 +640,16 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     // most dangerous op in the release, so it routes through the
     // y-confirm gate with a warning naming both branches.
     id: 'viewRebaseOnto',
-    keys: ['r'],
+    keys: ['O'],
     label: t(en, 'keymap.binding.viewRebaseOnto.label'),
     description: t(en, 'keymap.binding.viewRebaseOnto.desc'),
+    contexts: ['branches'],
+  },
+  {
+    id: 'viewCheckoutBranch',
+    keys: ['c'],
+    label: t(en, 'keymap.binding.viewCheckoutBranch.label'),
+    description: t(en, 'keymap.binding.viewCheckoutBranch.desc'),
     contexts: ['branches'],
   },
   {
@@ -912,7 +920,7 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
   },
   {
     id: 'workflowRemoteRemove',
-    keys: ['x'],
+    keys: ['D', 'x'],
     label: t(en, 'keymap.binding.workflowRemoteRemove.label'),
     description: t(en, 'keymap.binding.workflowRemoteRemove.desc'),
     contexts: ['remotes'],
@@ -1282,6 +1290,7 @@ const BINDING_CATEGORY_BY_ID: Partial<Record<LogInkCommandId, LogInkBindingCateg
   // ── Mutate: destructive / AI workflows that fire from anywhere
   //    (hence the global confirmation gating).
   workflowDeleteBranch: 'mutate',
+  viewCheckoutBranch: 'mutate',
   workflowDeleteTag: 'mutate',
   workflowDropStash: 'mutate',
   workflowRemoveWorktree: 'mutate',
@@ -1648,7 +1657,7 @@ function computeLogInkFooterHints(options: GetLogInkFooterHintsOptions): LogInkF
       // verb ("pull", "push") doesn't change, only the target.
       return {
         contextual: [
-          t(en, 'keymap.footer.branches'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.enterCheckout'),
+          t(en, 'keymap.footer.branches'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.cCheckout2'),
           t(en, 'keymap.footer.fFetch'), t(en, 'keymap.footer.uPull'), t(en, 'keymap.footer.pPush'),
           t(en, 'keymap.footer.dDelete'), t(en, 'keymap.footer.rRename'), t(en, 'keymap.footer.uUpstream'),
         ],
@@ -1657,13 +1666,13 @@ function computeLogInkFooterHints(options: GetLogInkFooterHintsOptions): LogInkF
     }
     if (itemsPresent && options.sidebarTab === 'stashes') {
       return {
-        contextual: [t(en, 'keymap.footer.stashes'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.enterDiff'), t(en, 'keymap.footer.aApply'), t(en, 'keymap.footer.pPop'), t(en, 'keymap.footer.xDrop')],
+        contextual: [t(en, 'keymap.footer.stashes'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.enterDiff'), t(en, 'keymap.footer.aApply'), t(en, 'keymap.footer.pPop'), t(en, 'keymap.footer.dDrop')],
         global: NORMAL_GLOBAL_HINTS,
       }
     }
     if (itemsPresent && options.sidebarTab === 'tags') {
       return {
-        contextual: [t(en, 'keymap.footer.tags'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.new'), t(en, 'keymap.footer.pPush'), t(en, 'keymap.footer.tDelete')],
+        contextual: [t(en, 'keymap.footer.tags'), t(en, 'keymap.footer.tab'), t(en, 'keymap.footer.new'), t(en, 'keymap.footer.pPush'), t(en, 'keymap.footer.dDelete')],
         global: NORMAL_GLOBAL_HINTS,
       }
     }
@@ -1773,9 +1782,9 @@ function branchesHints(options: GetLogInkFooterHintsOptions): LogInkFooterHints 
     // select primitives (#1361): x toggles a mark, v anchors a range;
     // D then deletes the batch.
     contextual: [
-      t(en, 'keymap.footer.branches'), t(en, 'keymap.footer.enterCheckout'),
+      t(en, 'keymap.footer.branches'), t(en, 'keymap.footer.cCheckout2'),
       t(en, 'keymap.footer.mMergeBranch'), t(en, 'keymap.footer.pPush'), t(en, 'keymap.footer.sSyncBranch'), t(en, 'keymap.footer.zReset'),
-      t(en, 'keymap.footer.new'), t(en, 'keymap.footer.xVMark'), t(en, 'keymap.footer.dDelete'), t(en, 'keymap.footer.rRebase'), t(en, 'keymap.footer.mCompare'), t(en, 'keymap.footer.sSort'), t(en, 'keymap.footer.yYank'),
+      t(en, 'keymap.footer.new'), t(en, 'keymap.footer.xVMark'), t(en, 'keymap.footer.dDelete'), t(en, 'keymap.footer.oRebase'), t(en, 'keymap.footer.mCompare'), t(en, 'keymap.footer.sSort'), t(en, 'keymap.footer.yYank'),
     ],
     global: NORMAL_GLOBAL_HINTS,
   }
@@ -1789,7 +1798,7 @@ function tagsHints(options: GetLogInkFooterHintsOptions): LogInkFooterHints {
     }
   }
   return {
-    contextual: [t(en, 'keymap.footer.tags'), t(en, 'keymap.footer.new'), t(en, 'keymap.footer.pPush'), t(en, 'keymap.footer.tDelete'), t(en, 'keymap.footer.mCompare'), t(en, 'keymap.footer.sSort'), t(en, 'keymap.footer.yYank')],
+    contextual: [t(en, 'keymap.footer.tags'), t(en, 'keymap.footer.new'), t(en, 'keymap.footer.pPush'), t(en, 'keymap.footer.dDelete'), t(en, 'keymap.footer.mCompare'), t(en, 'keymap.footer.sSort'), t(en, 'keymap.footer.yYank')],
     global: NORMAL_GLOBAL_HINTS,
   }
 }
@@ -1798,7 +1807,7 @@ function stashHints(): LogInkFooterHints {
   return {
     // #1361 — x/v mark covers both multi-select primitives, same as
     // the branches view.
-    contextual: [t(en, 'keymap.footer.stashes'), t(en, 'keymap.footer.enterDiff'), t(en, 'keymap.footer.aAApply'), t(en, 'keymap.footer.pPop'), t(en, 'keymap.footer.rRename'), t(en, 'keymap.footer.bBranch'), t(en, 'keymap.footer.xVMark'), t(en, 'keymap.footer.xDropUUndo')],
+    contextual: [t(en, 'keymap.footer.stashes'), t(en, 'keymap.footer.enterDiff'), t(en, 'keymap.footer.aAApply'), t(en, 'keymap.footer.pPop'), t(en, 'keymap.footer.rRename'), t(en, 'keymap.footer.bBranch'), t(en, 'keymap.footer.xVMark'), t(en, 'keymap.footer.dDropUUndo')],
     global: NORMAL_GLOBAL_HINTS,
   }
 }
@@ -1826,7 +1835,7 @@ function pullRequestHints(): LogInkFooterHints {
 
 function rebaseHints(): LogInkFooterHints {
   return {
-    contextual: [t(en, 'keymap.footer.move'), t(en, 'keymap.footer.jKReorder'), t(en, 'keymap.footer.pSFDERetag'), t(en, 'keymap.footer.rReword'), t(en, 'keymap.footer.enterRun'), t(en, 'keymap.footer.escBack')],
+    contextual: [t(en, 'keymap.footer.move'), t(en, 'keymap.footer.jKReorder'), t(en, 'keymap.footer.pSFDERetag'), t(en, 'keymap.footer.wReword'), t(en, 'keymap.footer.enterRun'), t(en, 'keymap.footer.escBack')],
     global: NORMAL_GLOBAL_HINTS,
   }
 }
@@ -1881,7 +1890,7 @@ function remotesHints(): LogInkFooterHints {
   // (the prompt is the gate); remove / prune route through the
   // y-confirm path (`*` marks the destructive ones).
   return {
-    contextual: [t(en, 'keymap.footer.remotes'), t(en, 'keymap.footer.aAdd'), t(en, 'keymap.footer.eSetUrl'), t(en, 'keymap.footer.xRemove'), t(en, 'keymap.footer.pPrune'), t(en, 'keymap.footer.yYankUrl2'), t(en, 'keymap.footer.filter'), t(en, 'keymap.footer.escBack')],
+    contextual: [t(en, 'keymap.footer.remotes'), t(en, 'keymap.footer.aAdd'), t(en, 'keymap.footer.eSetUrl'), t(en, 'keymap.footer.dRemoveRemote'), t(en, 'keymap.footer.pPrune'), t(en, 'keymap.footer.yYankUrl2'), t(en, 'keymap.footer.filter'), t(en, 'keymap.footer.escBack')],
     global: NORMAL_GLOBAL_HINTS,
   }
 }

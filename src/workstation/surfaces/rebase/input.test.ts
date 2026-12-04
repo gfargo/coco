@@ -78,7 +78,7 @@ describe('handleRebaseInput (#2222)', () => {
 
   describe('rewording', () => {
     it('opens a prompt for the cursored commit, seeded with its subject', () => {
-      expect(only(press(rebaseState(), 'r'))).toEqual({
+      expect(only(press(rebaseState(), 'w'))).toEqual({
         type: 'openInputPrompt',
         kind: 'rebase-reword',
         label: 'New message for 2222222',
@@ -88,12 +88,12 @@ describe('handleRebaseInput (#2222)', () => {
 
     it('seeds the prompt with the message already typed for that commit, ahead of its subject', () => {
       const state = rebaseState({}, { rows: [row(1), row(2, { newMessage: 'a better subject' })] })
-      expect(only(press(state, 'r'))).toMatchObject({ initial: 'a better subject' })
+      expect(only(press(state, 'w'))).toMatchObject({ initial: 'a better subject' })
     })
 
     it('still opens a prompt when the cursor is off the plan, with a generic label and an empty seed', () => {
       for (const plan of [{ rows: [] as unknown[], selectedIndex: 0 }, { selectedIndex: 9 }]) {
-        expect(only(press(rebaseState({}, plan), 'r'))).toEqual({
+        expect(only(press(rebaseState({}, plan), 'w'))).toEqual({
           type: 'openInputPrompt',
           kind: 'rebase-reword',
           label: 'New message for commit',
@@ -101,6 +101,10 @@ describe('handleRebaseInput (#2222)', () => {
         })
       }
     })
+  })
+
+  it('leaves r to the global refresh instead of claiming it', () => {
+    expect(press(rebaseState(), 'r')).toBeNull()
   })
 
   describe('executing and leaving', () => {

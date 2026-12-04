@@ -136,7 +136,7 @@ describe('log Ink keymap', () => {
       focus: 'commits',
       showHelp: false,
     })).toEqual(
-      footer(['↑/↓ branches', 'enter checkout', 'M merge', 'P push', 'S sync', 'Z reset', '+ new', 'x/v mark', 'D delete', 'r rebase', 'm compare', 's sort', 'y yank'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
+      footer(['↑/↓ branches', 'c checkout', 'M merge', 'P push', 'S sync', 'Z reset', '+ new', 'x/v mark', 'D delete', 'O rebase onto', 'm compare', 's sort', 'y yank'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
     )
 
     expect(getLogInkFooterHints({
@@ -145,7 +145,7 @@ describe('log Ink keymap', () => {
       focus: 'commits',
       showHelp: false,
     })).toEqual(
-      footer(['↑/↓ tags', '+ new', 'P push', 'T delete', 'm compare', 's sort', 'y yank'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
+      footer(['↑/↓ tags', '+ new', 'P push', 'D delete', 'm compare', 's sort', 'y yank'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
     )
 
     expect(getLogInkFooterHints({
@@ -154,7 +154,7 @@ describe('log Ink keymap', () => {
       focus: 'commits',
       showHelp: false,
     })).toEqual(
-      footer(['↑/↓ stashes', 'enter diff', 'a/A apply', 'p pop', 'R rename', 'b branch', 'x/v mark', 'X drop · u undo'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
+      footer(['↑/↓ stashes', 'enter diff', 'a/A apply', 'p pop', 'R rename', 'b branch', 'x/v mark', 'D drop · u undo'], ['g jump', '< back', '? help', ': cmds', 'q quit']),
     )
 
     expect(getLogInkFooterHints({
@@ -241,7 +241,7 @@ describe('log Ink keymap', () => {
       sidebarTab: 'branches',
       sidebarItemCount: 5,
     }).contextual).toEqual(footer([
-      '↑/↓ branches', '←/→ tab', 'enter checkout',
+      '↑/↓ branches', '←/→ tab', 'c checkout',
       'F fetch', 'U pull', 'P push',
       'D delete', 'R rename', 'u upstream',
     ], []).contextual)
@@ -253,7 +253,7 @@ describe('log Ink keymap', () => {
       sidebarTab: 'stashes',
       sidebarItemCount: 3,
     }).contextual).toEqual([
-      '↑/↓ stashes', '←/→ tab', 'enter diff', 'a apply', 'p pop', 'X drop',
+      '↑/↓ stashes', '←/→ tab', 'enter diff', 'a apply', 'p pop', 'D drop',
     ])
 
     expect(getLogInkFooterHints({
@@ -263,7 +263,7 @@ describe('log Ink keymap', () => {
       sidebarTab: 'tags',
       sidebarItemCount: 2,
     }).contextual).toEqual([
-      '↑/↓ tags', '←/→ tab', '+ new', 'P push', 'T delete',
+      '↑/↓ tags', '←/→ tab', '+ new', 'P push', 'D delete',
     ])
 
     expect(getLogInkFooterHints({

@@ -1819,6 +1819,29 @@ function withReplacedView(state: LogInkState, value: LogInkView): LogInkState {
  * cleared filter can't disturb the switch's own bookkeeping; a no-op when
  * no filter is set or the switch stayed on the same view (`enabled`).
  */
+/**
+ * Views whose list reads `state.filter`. `/` is refused on every other view
+ * (status, diff, conflicts, blame, file-history, compose, bisect,
+ * pull-request, changelog, rebase): typing there changed nothing visible
+ * and the text then narrowed history on the way back.
+ */
+const FILTERABLE_VIEWS: ReadonlySet<LogInkView> = new Set<LogInkView>([
+  'history',
+  'branches',
+  'tags',
+  'stash',
+  'worktrees',
+  'reflog',
+  'issues',
+  'pull-request-triage',
+  'submodules',
+  'remotes',
+])
+
+export function isFilterableView(view: LogInkView): boolean {
+  return FILTERABLE_VIEWS.has(view)
+}
+
 function withClearedFilter(state: LogInkState, enabled: boolean): LogInkState {
   if (!enabled || (!state.filter && !state.filterMode)) {
     return state
@@ -2709,7 +2732,12 @@ export function applyLogInkAction(state: LogInkState, action: LogInkAction): Log
         action.value,
       )
     case 'popView': {
-      const popped = withPoppedView(state)
+      // Leaving a filtered list (other than history, which owns its own
+      // filter) drops the text, so it can't pre-narrow the view below.
+      const popped = withClearedFilter(
+        withPoppedView(state),
+        state.activeView !== 'history' && isFilterableView(state.activeView)
+      )
       const withoutPlan = state.activeView === 'rebase' && popped.activeView !== 'rebase'
         ? { ...popped, rebasePlan: undefined }
         : popped
