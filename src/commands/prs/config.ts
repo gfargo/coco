@@ -1,5 +1,4 @@
 import { Arguments, Argv, Options } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface PrsOptions extends BaseCommandOptions {
@@ -114,5 +113,4 @@ export const builder = (yargs: Argv) => {
       }
       return true
     })
-    .usage(getCommandUsageHeader(command))
 }

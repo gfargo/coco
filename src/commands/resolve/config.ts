@@ -1,5 +1,4 @@
 import { Arguments, Argv, Options } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export const CONFIDENCE_LEVELS = ['high', 'medium', 'low'] as const
@@ -55,5 +54,4 @@ export const builder = (yargs: Argv) => {
       choices: RESOLVE_SUBCOMMANDS,
     })
     .options(options)
-    .usage(getCommandUsageHeader(command))
 }

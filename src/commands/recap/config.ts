@@ -1,6 +1,5 @@
 import { Arguments, Argv, Options } from 'yargs'
 import { z } from 'zod'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface RecapOptions extends BaseCommandOptions {
@@ -142,5 +141,4 @@ export const builder = (yargs: Argv) => {
       }
       return true
     })
-    .usage(getCommandUsageHeader(command))
 }

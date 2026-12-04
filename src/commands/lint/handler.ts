@@ -22,7 +22,7 @@ import { getTokenCounterForProvider } from '../../lib/utils/tokenizer'
 import { getInProgressOperationType } from '../../git/operationData'
 import { executeRebasePlan, RebasePlanRow } from '../../git/rebasePlanActions'
 import { applyRepoFlag } from '../utils/applyRepoFlag'
-import { LintArgv, LintOptions, LintRewordResponseSchema } from './config'
+import { LINT_VIOLATION_EXIT_CODE, LintArgv, LintOptions, LintRewordResponseSchema } from './config'
 import { noResult } from './noResult'
 import { REWORD_PROMPT } from './prompt'
 import { LintLogCommit, parseLintLogOutput, resolveLintRange, LINT_LOG_FORMAT } from './rangeReader'
@@ -130,7 +130,7 @@ export const handler: CommandHandler<LintArgv> = async (argv, logger) => {
   const failing = results.filter(
     (commit) => commit.status === 'fail' || (severity === 'warning' && commit.status === 'warn')
   )
-  const exitCode = failing.length > 0 ? 1 : 0
+  const exitCode = failing.length > 0 ? LINT_VIOLATION_EXIT_CODE : 0
 
   // Under --json --fix, the payload must reflect the *final* outcome (post-rebase),
   // not this pre-fix snapshot — so emission is deferred to each exit point below via
@@ -366,7 +366,7 @@ export const handler: CommandHandler<LintArgv> = async (argv, logger) => {
       (commit) => commit.status === 'fail' || (severity === 'warning' && commit.status === 'warn')
     )
     if (argv.json) emitJson(toJsonPayload(finalResults))
-    commandExit(remaining.length === 0 ? 0 : 1)
+    commandExit(remaining.length === 0 ? 0 : LINT_VIOLATION_EXIT_CODE)
     return
   } else {
     logger.error(`\n${result.message}`, { color: 'red' })

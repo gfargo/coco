@@ -1,6 +1,5 @@
 import { Arguments, Argv, Options } from 'yargs'
 import { z } from 'zod'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface LintOptions extends BaseCommandOptions {
@@ -20,6 +19,13 @@ export const LintRewordResponseSchema = z.object({
 })
 
 export const command = 'lint'
+
+/**
+ * Exit code when a commit fails the --severity gate. Matches `coco review`'s
+ * severity gate so CI can tell "violations found" (2) from "lint itself
+ * failed" (1).
+ */
+export const LINT_VIOLATION_EXIT_CODE = 2
 
 /**
  * Command line options via yargs
@@ -47,7 +53,7 @@ export const options = {
     type: 'string',
     choices: ['error', 'warning'],
     default: 'error',
-    description: 'Exit non-zero when a commit has a violation at/above this level. For CI gating.',
+    description: 'Exit 2 when a commit has a violation at/above this level. For CI gating.',
   },
   language: {
     type: 'string',
@@ -69,5 +75,4 @@ export const builder = (yargs: Argv) => {
       }
       return true
     })
-    .usage(getCommandUsageHeader(command))
 }

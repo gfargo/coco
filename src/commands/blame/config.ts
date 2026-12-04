@@ -1,5 +1,4 @@
 import { Arguments, Argv, Options } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface BlameOptions extends BaseCommandOptions {
@@ -35,5 +34,4 @@ export const builder = (yargs: Argv) => {
       type: 'string',
     })
     .options(options)
-    .usage(getCommandUsageHeader(command))
 }

@@ -1,5 +1,4 @@
 import { Arguments, Argv, Options } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface WatchOptions extends BaseCommandOptions {
@@ -75,7 +74,6 @@ export const builder = (yargs: Argv) =>
       }
       return true
     })
-    .usage(getCommandUsageHeader(command))
     .epilogue(
       'Defaults to --review when neither --review nor --draft is given. Combine both to run ' +
       'each on every settled change set. An unchanged diff (by content hash) never triggers an ' +
