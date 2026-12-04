@@ -1129,9 +1129,15 @@ export function useWorkflowAction(
         })
       },
       'checkout-reflog-entry': async () => {
-        const entry = filteredReflogList[
-          Math.min(state.selectedReflogIndex, Math.max(0, filteredReflogList.length - 1))
-        ]
+        // The confirm pins the cursored entry's hash in `payload`, so a
+        // refresh that shifts reflog indices can't re-aim the checkout.
+        const pinned = payload?.trim()
+        const entry = pinned
+          ? filteredReflogList.find((e) => e.hash === pinned)
+            ?? (context.reflog?.entries || []).find((e) => e.hash === pinned)
+          : filteredReflogList[
+            Math.min(state.selectedReflogIndex, Math.max(0, filteredReflogList.length - 1))
+          ]
         if (!entry) return { ok: false, message: 'No reflog entry selected' }
         return checkoutReflogEntry(git, entry)
       },

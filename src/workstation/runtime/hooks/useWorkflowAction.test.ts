@@ -173,6 +173,24 @@ describe('runWorkflowAction reads the live render snapshot, not the mount-time c
   })
 })
 
+describe('checkout-reflog-entry pins its target', () => {
+  it('checks out the confirmed hash even after a refresh shifted the reflog indices', async () => {
+    checkoutReflogEntryMock.mockClear()
+    const harness = createHookHarness()
+    // Confirmed on bbbb at index 1; a new operation then prepended cccc,
+    // so index 1 is now aaaa.
+    const refreshed = [reflogEntry('cccccccccccc'), reflogEntry('aaaaaaaaaaaa'), reflogEntry('bbbbbbbbbbbb')]
+    harness.beginRender()
+    const { runWorkflowAction } = useWorkflowAction(harness.React, createDeps({
+      filteredReflogList: refreshed,
+      state: { ...createLogInkState([]), selectedReflogIndex: 1 },
+    }))
+
+    await runWorkflowAction('checkout-reflog-entry', 'bbbbbbbbbbbb')
+    expect(checkoutReflogEntryMock).toHaveBeenCalledWith(expect.anything(), refreshed[2])
+  })
+})
+
 describe('global-undo (#1361)', () => {
   beforeEach(() => {
     planReflogUndoMock.mockReset()

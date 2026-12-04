@@ -26,7 +26,7 @@ import {
 } from '../../chrome/pullRequestPanel'
 import { forgeNouns } from '../../chrome/forgeNouns'
 import { formatLogInkLoading } from '../../chrome/surfaceStates'
-import { truncateCells } from '../../chrome/text'
+import { padCells, truncateCells } from '../../chrome/text'
 import type { SurfaceRenderContext } from '../../runtime/types'
 import { focusBorderColor, panelTitle } from '../../runtime/utils'
 
@@ -94,21 +94,30 @@ export function renderPullRequestSurface(ctx: SurfaceRenderContext): ReactTypes.
     return theme.colors.muted
   }
 
-  // Reserve a few rows for the header/section labels; the rest go to
-  // the checks table. Body preview gets the leftover rows so the
-  // surface stays vertically balanced even on tall terminals.
-  const checkBudget = Math.max(3, Math.min(checkRows.length, Math.floor(bodyRows / 2)))
-  const visibleChecks = checkRows.slice(0, checkBudget)
-  const truncatedChecks = checkRows.length - visibleChecks.length
-  // Count the surface's REAL fixed chrome (#1394): border (2) + header
-  // + title + state + blank + Checks label + checks summary + possible
-  // checks-trunc line + blank + Reviews label + reviews summary +
-  // blank + Description label + possible body-trunc line = 15. The old
-  // reserve of 8 let a long PR body overflow the panel by ~5 rows.
-  const bodyPreviewBudget = Math.max(2, bodyRows - 15 - visibleChecks.length)
+  // Budget rows from the panel height down (#1394, design review
+  // 2026-12): the old checks budget took half of bodyRows before the
+  // fixed rows were counted, so 5+ checks pushed the footer off an
+  // 80x24 screen. Fixed rows: border (2) + header, title, state, blank
+  // (4) + Checks label, summary, blank (3) + Reviews label, summary,
+  // blank (3) = 12, plus the optional loading / unsupported line.
+  const checksNoteRows = (checksLoading && !hydratedChecks ? 1 : 0) + (checksUnsupported ? 1 : 0)
+  const slots = Math.max(0, bodyRows - 12 - checksNoteRows)
   const bodyLines = (pr.body || '').split(/\r?\n/).filter((line) => line.trim().length > 0)
-  const visibleBodyLines = bodyLines.slice(0, bodyPreviewBudget)
-  const truncatedBodyLines = bodyLines.length - visibleBodyLines.length
+  // Checks get at least half the free rows, more when the body is short.
+  const checkSlots = bodyLines.length === 0
+    ? slots
+    : Math.min(slots, Math.max(Math.ceil(slots / 2), slots - (bodyLines.length + 1)))
+  const checksFit = checkRows.length <= checkSlots
+  const visibleChecks = checksFit ? checkRows : checkRows.slice(0, Math.max(0, checkSlots - 1))
+  const truncatedChecks = checkRows.length - visibleChecks.length
+  // Description needs its label plus at least one line; with a cut it
+  // also needs the "… N more lines" row.
+  const bodySlots = slots - visibleChecks.length - (truncatedChecks > 0 ? 1 : 0)
+  const bodyFits = bodyLines.length + 1 <= bodySlots
+  const visibleBodyLines = bodyFits
+    ? bodyLines
+    : bodySlots >= 3 ? bodyLines.slice(0, bodySlots - 2) : []
+  const truncatedBodyLines = visibleBodyLines.length > 0 ? bodyLines.length - visibleBodyLines.length : 0
 
   const headerRight = `#${pr.number} · ${pr.headRefName} → ${pr.baseRefName}`
   const stateLine = formatPullRequestStateLine(pr)
@@ -135,7 +144,7 @@ export function renderPullRequestSurface(ctx: SurfaceRenderContext): ReactTypes.
     ...visibleChecks.map((row, index) => h(Text, {
       key: `pr-check-${index}`,
       color: checkColor(row.status),
-    }, truncateCells(`  ${row.glyph} ${row.name.padEnd(28)} ${row.detail}`, width - 4))),
+    }, truncateCells(`  ${row.glyph} ${padCells(truncateCells(row.name, 28), 28)} ${row.detail}`, width - 4))),
     ...(truncatedChecks > 0
       ? [h(Text, { key: 'pr-checks-trunc', dimColor: true }, truncateCells(`  … ${truncatedChecks} more`, width - 4))]
       : []),

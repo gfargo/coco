@@ -67,12 +67,23 @@ describe('deriveDisplayContextStatus', () => {
   // After a checkout the previous branch's pull request is still in the context
   // while the new one loads; "ready" would show it as current. These keep the
   // real status however much data they have.
-  it.each(['pullRequest', 'pullRequestChecks', 'pullRequestList', 'issueList', 'provider'] as const)(
+  it.each(['pullRequest', 'pullRequestChecks', 'provider'] as const)(
     'never reads the forge key %s as ready while it loads, even with old data',
     (key) => {
       const display = deriveDisplayContextStatus(createLogInkContextStatus('loading'), { [key]: { stale: true } })
       expect(display[key]).toBe('loading')
       expect(STALE_WHILE_REFRESHING_KEYS.has(key)).toBe(false)
+    }
+  )
+
+  // The triage lists are repository-wide, not per branch, and a filter
+  // change clears them, so the rows on screen while `r` refetches are the
+  // same query's previous answer.
+  it.each(['pullRequestList', 'issueList'] as const)(
+    'keeps the %s rows while a manual refresh refetches them',
+    (key) => {
+      expect(deriveDisplayContextStatus(createLogInkContextStatus('loading'), { [key]: { items: [] } })[key]).toBe('ready')
+      expect(deriveDisplayContextStatus(createLogInkContextStatus('loading'), {})[key]).toBe('loading')
     }
   )
 

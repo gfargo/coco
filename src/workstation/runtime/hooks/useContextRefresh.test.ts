@@ -7,6 +7,7 @@
  * `refreshWorktreeContext` caller, current and future, gets the reload
  * signal automatically instead of each call site having to remember it.
  */
+import { needsForgeListFetch } from './useTriageListHydration'
 import { describeFailedSections, loadLogInkContext, loadLogInkContextSections, useContextRefresh, type UseContextRefreshDeps } from './useContextRefresh'
 import { mergeRefreshedContext } from '../../chrome/context'
 import { createLogInkState } from '../inkViewModel'
@@ -353,13 +354,19 @@ describe('useContextRefresh / loadLogInkContext — refresh-storm trimming (#220
 
   // #2166 review: the triage empty states say "press r", but a refresh kept
   // the loaded issue / PR lists, so r never refetched them.
-  it('drops the triage lists so they refetch when asked to', async () => {
+  // The old rows stay on screen while they refetch (design review 2026-12):
+  // clearing them flashed "Loading" over the list on every `r`.
+  it('marks the triage lists for refetch, keeping the rows, when asked to', async () => {
     const setContext = jest.fn()
     const { refreshContext } = useContextRefresh(fakeReact(), baseDeps({ git: makeGit(), setContext }))
     await refreshContext({ silent: true, refetchForgeLists: true })
     const update = setContext.mock.calls.map(([arg]) => arg).find((arg) => typeof arg === 'function')
-    const loaded = { issueList: { issues: [] }, pullRequestList: { pullRequests: [] } } as never
-    expect(update(loaded)).toMatchObject({ issueList: undefined, pullRequestList: undefined })
+    const loaded = { issueList: { issues: [{ number: 7 }] }, pullRequestList: { pullRequests: [] } }
+    const next = update(loaded as never)
+    expect(next).toMatchObject({ issueList: { issues: [{ number: 7 }] }, pullRequestList: { pullRequests: [] } })
+    expect(needsForgeListFetch(next.issueList)).toBe(true)
+    expect(needsForgeListFetch(next.pullRequestList)).toBe(true)
+    expect(needsForgeListFetch(loaded.issueList)).toBe(false)
   })
 
   it('keeps the triage lists on an ordinary refresh', async () => {

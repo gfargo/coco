@@ -7734,3 +7734,15 @@ describe('global key allowlists (negation-guard conversion)', () => {
     }
   })
 })
+
+describe('reflog checkout confirm', () => {
+  it('pins the cursored entry hash in the confirm payload', () => {
+    const state = createLogInkState(rows, { activeView: 'reflog' })
+    expect(getLogInkInputEvents(state, 'c', {}, { reflogCount: 3, reflogSelectedHash: 'bbbbbbb' })).toEqual([
+      {
+        type: 'action',
+        action: { type: 'setPendingConfirmation', value: 'checkout-reflog-entry', payload: 'bbbbbbb' },
+      },
+    ])
+  })
+})

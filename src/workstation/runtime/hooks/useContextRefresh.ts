@@ -25,6 +25,7 @@ import type { LogInkContextKey, LogInkContextStatus } from '../../chrome/context
 import { createLogInkContextStatus, mergeRefreshedContext, updateLogInkContextStatus } from '../../chrome/context'
 import type { LogInkAction, LogInkState } from '../inkViewModel'
 import { computeRefreshRectificationSnapshot, hasRefreshRectification } from '../refreshRectification'
+import { markForgeListForRefetch } from './useTriageListHydration'
 import { getBranchOverview } from '../../../git/branchData'
 import { getLfsAttributeStatus } from '../../../git/lfsAttributes'
 import { getSubmoduleOverview } from '../../../git/submoduleData'
@@ -232,8 +233,8 @@ export type RefreshContextOptions = {
    */
   fromWatcher?: boolean
   /**
-   * Also drop the cached issue and PR triage lists so an open triage view
-   * fetches them again. The lists are loaded lazily and kept across
+   * Also mark the cached issue and PR triage lists for refetch so an open
+   * triage view fetches them again (the old rows stay up meanwhile). The lists are loaded lazily and kept across
    * refreshes, so without this a manual `r` after `gh auth login` changed
    * nothing, though the empty states say to press it (#2166 review).
    */
@@ -305,7 +306,14 @@ export function useContextRefresh(
     // OSS-452 — merge, don't replace: preserves lazily-loaded slices.
     setContext((current) => {
       const merged = mergeRefreshedContext(current, next)
-      return options.refetchForgeLists ? { ...merged, issueList: undefined, pullRequestList: undefined } : merged
+      // Keep the old rows up while the triage views fetch again.
+      return options.refetchForgeLists
+        ? {
+          ...merged,
+          issueList: markForgeListForRefetch(merged.issueList),
+          pullRequestList: markForgeListForRefetch(merged.pullRequestList),
+        }
+        : merged
     }, issuedAtDepth)
     if (hasRefreshRectification(rectification)) {
       dispatch({ type: 'rectifyPromotedSelections', snapshot: rectification })

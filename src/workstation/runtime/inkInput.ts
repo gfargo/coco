@@ -38,6 +38,7 @@ import {
   isSubmodulesActionTarget,
   isTagActionTarget,
   isWorktreeActionTarget,
+  historyCursorHidden,
   listEdgeEvents,
   listMoveEvents,
 } from './listNavigation'
@@ -484,6 +485,8 @@ function resolveEdgeJumpEvents(
   if (conflictsJumpEvents) {
     return conflictsJumpEvents
   }
+
+  if (historyCursorHidden(state)) return []
 
   return [
     action(edge === 'top' ? { type: 'moveToTop' } : { type: 'moveToBottom' }),
@@ -3026,6 +3029,8 @@ export function getLogInkInputEvents(
     // tabs so the user always has a way to navigate. With ←/→ above
     // already handling tab switching, this is mostly a vim-style
     // safety net for `k`.
+    if (historyCursorHidden(state)) return []
+
     return [
       action(state.focus === 'sidebar'
         ? { type: 'previousSidebarTab' }
@@ -3117,6 +3122,8 @@ export function getLogInkInputEvents(
       return conflictsDownEvents
     }
 
+    if (historyCursorHidden(state)) return []
+
     return [
       action(state.focus === 'sidebar'
         ? { type: 'nextSidebarTab' }
@@ -3166,6 +3173,8 @@ export function getLogInkInputEvents(
       return listPageUpEvents
     }
 
+    if (historyCursorHidden(state)) return []
+
     return [action({ type: 'page', delta: -10 })]
   }
 
@@ -3209,6 +3218,8 @@ export function getLogInkInputEvents(
     if (listPageDownEvents) {
       return listPageDownEvents
     }
+
+    if (historyCursorHidden(state)) return []
 
     return [action({ type: 'page', delta: 10 })]
   }
@@ -4278,7 +4289,9 @@ export function getLogInkInputEvents(
     })]
   }
   if (inputValue === 'c' && isReflogActionTarget(state) && context.reflogCount) {
-    return [action({ type: 'setPendingConfirmation', value: 'checkout-reflog-entry' })]
+    // Pin the entry's hash: a refresh while the confirm is open prepends
+    // entries and shifts every index, so `y` would check out another one.
+    return [action({ type: 'setPendingConfirmation', value: 'checkout-reflog-entry', payload: context.reflogSelectedHash })]
   }
 
   // #0.71 — submodule maintenance on the cursored row. Scoped to the

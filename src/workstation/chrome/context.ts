@@ -84,9 +84,11 @@ function carryStashFiles<T extends object>(previous: T, merged: T): T {
 /**
  * Keys whose old data is safe to keep showing while a refresh re-reads them:
  * repository-local lists that a silent watcher refresh already replaces in
- * place without ever showing "Loading". The forge keys (`pullRequest`,
- * `pullRequestChecks`, `pullRequestList`, `issueList`, `provider`) are
- * deliberately not here. Their old data can belong to something else: after a
+ * place without ever showing "Loading", plus the issue and PR triage lists.
+ * Those are repository-wide, a filter change clears them (so a list from
+ * another query is never shown as current), and a manual `r` refetches them
+ * in place. The other forge keys (`pullRequest`, `pullRequestChecks`,
+ * `provider`) are deliberately not here. Their old data can belong to something else: after a
  * checkout the previous branch's pull request is still in the context while the
  * network round trip for the new one runs, and showing it as current would be
  * wrong, not just stale. `bisect`, `operation`, `lfs` and `sparse` are left out
@@ -94,6 +96,8 @@ function carryStashFiles<T extends object>(previous: T, merged: T): T {
  */
 export const STALE_WHILE_REFRESHING_KEYS: ReadonlySet<LogInkContextKey> = new Set<LogInkContextKey>([
   'branches',
+  'issueList',
+  'pullRequestList',
   'reflog',
   'remotes',
   'stashes',

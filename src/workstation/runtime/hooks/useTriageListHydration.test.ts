@@ -1,4 +1,5 @@
 import {
+  markForgeListForRefetch,
   useIssueTriageHydration,
   usePullRequestTriageHydration,
 } from './useTriageListHydration'
@@ -142,5 +143,35 @@ describe('usePullRequestTriageHydration', () => {
       ),
     ) as { pullRequestList: string }
     expect(nextStatus.pullRequestList).toBe('ready')
+  })
+})
+
+describe('refetch on manual refresh', () => {
+  const useLoaderWith = (issueList: unknown) => {
+    const forge = {
+      getIssueList: jest.fn().mockResolvedValue({ available: true, authenticated: true, issues: [] }),
+    } as unknown as Parameters<typeof useIssueTriageHydration>[1]['forge']
+    const { React, runLoaderEffect } = makeReact()
+    useIssueTriageHydration(React, {
+      git,
+      forge,
+      activeView: 'issues',
+      issueList,
+      selectedIssueFilter: 'open',
+      frameDepth: 0,
+      repoFrameDepthRef,
+      setContext: jest.fn(),
+      setContextStatus: jest.fn(),
+    })
+    runLoaderEffect()
+    return forge.getIssueList as jest.Mock
+  }
+
+  it('fetches again when the cached list was marked for refetch', () => {
+    expect(useLoaderWith(markForgeListForRefetch({ issues: [] }))).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an ordinary cached list without fetching', () => {
+    expect(useLoaderWith({ issues: [] })).not.toHaveBeenCalled()
   })
 })
