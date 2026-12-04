@@ -58,7 +58,8 @@ import { Config } from './lib/config/types'
 import * as types from './lib/types'
 import { handleFatalError } from './lib/ui/handleFatalError'
 import { getCommandUsageHeader } from './lib/ui/helpers'
-import { formatUsageFailure, USAGE_EXIT_CODE } from './lib/ui/usageFailure'
+import { normalizeNegatedFlags } from './lib/ui/negatedFlags'
+import { formatUsageFailure, rejectNaN, USAGE_EXIT_CODE, UsageError } from './lib/ui/usageFailure'
 import { applyColorChoice, resolveColorChoice } from './lib/ui/colorMode'
 import { emitVersionJson } from './lib/ui/versionInfo'
 import commandExecutor from './lib/utils/commandExecutor'
@@ -75,7 +76,11 @@ function withCommandHelp(cmd: { command: string | readonly string[]; desc: strin
     // The command's own options first, then the flags every command
     // inherits under their own heading, so the globals don't crowd them.
     // `getOptions()` exists at runtime but isn't in the public Argv type.
-    const options = (built as unknown as { getOptions: () => { key: Record<string, unknown>; alias: Record<string, string[]> } }).getOptions()
+    const options = (
+      built as unknown as {
+        getOptions: () => { key: Record<string, unknown>; alias: Record<string, string[]>; number: string[] }
+      }
+    ).getOptions()
     const globalNames = new Set(GLOBAL_OPTION_KEYS.flatMap((key) => [key, ...(options.alias[key] || [])]))
     const isGlobal = (key: string) =>
       globalNames.has(key) || (options.alias[key] || []).some((alias) => globalNames.has(alias))
@@ -88,6 +93,10 @@ function withCommandHelp(cmd: { command: string | readonly string[]; desc: strin
       own.push(key)
       listed.add(key)
       for (const alias of options.alias[key] || []) listed.add(alias)
+    }
+    // A non-numeric value for a number flag is a usage error, not NaN.
+    for (const key of own) {
+      if (options.number.includes(key)) built.coerce(key, rejectNaN(key))
     }
     return built.group(own, 'Options:').group([...GLOBAL_OPTION_KEYS], 'Global options:')
   }
@@ -485,7 +494,9 @@ ${flagLines}
 import { runPrefetchFromEnv } from './lib/parsers/default/__tree_sitter__/prefetch'
 
 async function main(): Promise<void> {
-  const rawArgs = process.argv.slice(2)
+  // `--no-verify` / `--no-diff` / `--no-merges` would otherwise parse as
+  // negations of flags that don't exist.
+  const rawArgs = normalizeNegatedFlags(process.argv.slice(2))
   exitQuietlyOnBrokenPipe(process.stdout)
   // Before anything prints, so help and usage errors honor it too.
   applyColorChoice(resolveColorChoice(rawArgs, process.env))
@@ -518,7 +529,10 @@ async function main(): Promise<void> {
   // 2026-12). Errors thrown by a handler are not usage errors; rethrow them
   // to the existing handling.
   y.fail((message, error) => {
-    if (error) throw error
+    // yargs wraps a throwing `coerce` in its own YError; handler errors
+    // never carry that name.
+    if (error instanceof UsageError || error?.name === 'YError') message = error.message
+    else if (error) throw error
     process.stderr.write(`${formatUsageFailure(message || 'Invalid arguments', rawArgs, KNOWN_COMMANDS)}\n`)
     throw new CommandExitError(USAGE_EXIT_CODE, message || 'usage error')
   })
