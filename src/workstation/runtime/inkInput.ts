@@ -106,6 +106,8 @@ export type LogInkInputEvent =
   | { type: 'openGitignorePicker' }
 
 export type LogInkInputContext = {
+  /** Current time in epoch ms; tests pass it, the runtime falls back to Date.now(). */
+  now?: number
   /**
    * True on narrow terminals where only one pane renders at a time
    * (#1135). Gates the `v` peek key — peeking the sidebar is meaningless
@@ -862,6 +864,11 @@ export function getLogInkPaletteExecuteEvents(
     // wired". It reports "no worktree file selected" when none is under the cursor.
     if (command.id === 'stage-file') {
       return [{ type: 'toggleSelectedFileStage' }]
+    }
+    if (command.id === 'copy-last-error') {
+      return state.lastErrorMessage
+        ? [{ type: 'yankText', value: state.lastErrorMessage, label: 'last error' }]
+        : [action({ type: 'setStatus', value: 'no error to copy', kind: 'info', ttl: 'echo' })]
     }
     if (command.requiresConfirmation) {
       // #2202 — revert-file pins the cursored path so a background
@@ -1674,6 +1681,16 @@ export function getLogInkInputEvents(
   // the force-push escalation after a rejected push), so they must
   // outrank editing / filter text modes for the keyboard.
   if (state.pendingConfirmationId) {
+    // A confirm coco raised on its own (force-push offer after a rejected
+    // push, ...) ignores `y` for a moment, so a keystroke typed before it
+    // appeared can't accept it.
+    if (
+      inputValue === 'y' &&
+      state.pendingConfirmationArmedAt !== undefined &&
+      (context.now ?? Date.now()) < state.pendingConfirmationArmedAt
+    ) {
+      return []
+    }
     if (inputValue === 'y') {
       const workflowAction = getLogInkWorkflowActionById(state.pendingConfirmationId)
 
@@ -1728,6 +1745,12 @@ export function getLogInkInputEvents(
         return [
           action({ type: 'setPendingConfirmation', value: undefined }),
           { type: 'exit' },
+        ]
+      }
+      if (workflowAction?.id === 'regenerate-changelog') {
+        return [
+          action({ type: 'setPendingConfirmation', value: undefined }),
+          { type: 'regenerateChangelog' },
         ]
       }
       if (workflowAction?.id === 'discard-rebase-plan') {

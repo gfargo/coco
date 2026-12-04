@@ -181,6 +181,19 @@ describe('changelog command', () => {
     expect(mockHandleResult).not.toHaveBeenCalled()
   })
 
+  it('prints the approved (possibly edited) changelog in interactive mode', async () => {
+    argv.interactive = true
+    const writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    try {
+      await handler(argv, logger)
+      const opts = mockHandleResult.mock.calls[0][0] as { interactiveModeCallback: (r: string) => Promise<void> }
+      await opts.interactiveModeCallback('Edited changelog text')
+      expect(writeSpy).toHaveBeenCalledWith('Edited changelog text\n', 'utf8')
+    } finally {
+      writeSpy.mockRestore()
+    }
+  })
+
   it('renders formatted output (not JSON) by default', async () => {
     await handler(argv, logger)
     expect(mockHandleResult).toHaveBeenCalledWith(

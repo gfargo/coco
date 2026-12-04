@@ -5609,8 +5609,19 @@ describe('log Ink input interactions', () => {
       // c → kick off create-PR (handler can reuse the cached changelog)
       expect(getLogInkInputEvents(state, 'c')).toEqual([{ type: 'startCreatePullRequest' }])
 
-      // r → regenerate (skip cache, re-run LLM)
-      expect(getLogInkInputEvents(state, 'r')).toEqual([{ type: 'regenerateChangelog' }])
+      // r → asks first: regenerating re-runs the LLM, like every other AI workflow
+      const rEvents = getLogInkInputEvents(state, 'r')
+      expect(rEvents).toEqual([
+        { type: 'action', action: { type: 'setPendingConfirmation', value: 'regenerate-changelog' } },
+      ])
+      const confirming = applyLogInkAction(state, { type: 'setPendingConfirmation', value: 'regenerate-changelog' })
+      // y on the confirm regenerates; it does not yank the changelog
+      expect(getLogInkInputEvents(confirming, 'y')).toEqual([
+        { type: 'action', action: { type: 'setPendingConfirmation', value: undefined } },
+        { type: 'regenerateChangelog' },
+      ])
+      // n keeps the current changelog
+      expect(getLogInkInputEvents(confirming, 'n')).not.toContainEqual({ type: 'regenerateChangelog' })
     })
 
     it('submitting a create-pr prompt dispatches runWorkflowAction with the raw multi-line value', () => {

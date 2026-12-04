@@ -195,6 +195,24 @@ describe('generateAndReviewLoop — interactive decisions', () => {
     expect(result).toBe('hand-edited message')
   })
 
+  it('edit: names the editor prompt after the label, not "commit message"', async () => {
+    getUserReviewDecisionMock.mockResolvedValue('edit')
+    editorPromptMock.mockResolvedValue('hand-edited changelog')
+    const options = baseOptions()
+    await generateAndReviewLoop({
+      label: 'changelog',
+      factory: async () => ({ file: 'x' }),
+      parser: async () => 'context',
+      noResult: jest.fn(),
+      agent: jest.fn().mockResolvedValue('generated changelog'),
+      options,
+    })
+
+    const call = editorPromptMock.mock.calls[0][0] as { message: string; validate: (text: string) => true | string }
+    expect(call.message).toBe('Edit the changelog')
+    expect(call.validate('')).toBe('Changelog cannot be empty')
+  })
+
   it('cancel: exits via CommandExitError(0) without returning a result', async () => {
     getUserReviewDecisionMock.mockResolvedValue('cancel')
     const agent = jest.fn().mockResolvedValue('generated message')

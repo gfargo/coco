@@ -15,7 +15,7 @@ import type {
  *   y              → yank text to clipboard
  *   E              → open in $EDITOR (companion to compose's `E` from #913)
  *   c              → create-PR seeded with this changelog
- *   r              → regenerate (skip cache, re-run LLM)
+ *   r              → regenerate (skip cache, re-run LLM) after a y-confirm
  *
  * Back-out is `<` / Esc handled by the global pop-view path in
  * `inkInput.ts`. The view only renders when `state.changelogView.status`
@@ -66,7 +66,7 @@ export function handleChangelogInput(
     return [{ type: 'startCreatePullRequest' }]
   }
   if (inputValue === 'r') {
-    return [{ type: 'regenerateChangelog' }]
+    return [action({ type: 'setPendingConfirmation', value: 'regenerate-changelog' })]
   }
   // While loading / errored there's no line count yet — swallow the
   // scroll keys instead of letting them fall through to the global

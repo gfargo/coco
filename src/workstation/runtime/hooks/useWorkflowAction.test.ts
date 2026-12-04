@@ -7,7 +7,7 @@ import { cherryPickCommit, cherryPickRange, cherryPickCommits, autosquashRebase 
 import { createStash, dropStashes, restoreStash } from '../../../git/stashActions'
 import { addOrEditCommitNote } from '../../../git/notesActions'
 import { continueOperation, findConflictMarkerLine, stageConflictResolved } from '../../../git/operationActions'
-import { useWorkflowAction, type UseWorkflowActionDeps } from './useWorkflowAction'
+import { UNREQUESTED_CONFIRM_GUARD_MS, useWorkflowAction, type UseWorkflowActionDeps } from './useWorkflowAction'
 
 /**
  * Regression coverage for the stale-target window: `runWorkflowAction` is
@@ -241,11 +241,16 @@ describe('push/pull failure recovery (#1356)', () => {
       context: { branches: { localBranches: [localBranch], currentBranch: 'main' } } as never,
     }))
 
+    const before = Date.now()
     await runWorkflowAction('push-selected-branch')
     expect(dispatch).toHaveBeenCalledWith({
       type: 'setPendingConfirmation',
       value: 'force-push-selected-branch',
+      armedAt: expect.any(Number),
     })
+    // The offer appears on its own, so it ignores `y` for a moment.
+    const call = dispatch.mock.calls.find(([a]) => a.value === 'force-push-selected-branch')![0]
+    expect(call.armedAt).toBeGreaterThanOrEqual(before + UNREQUESTED_CONFIRM_GUARD_MS)
   })
 
   it('offers the rebase/merge choice when a current-branch pull diverges', async () => {

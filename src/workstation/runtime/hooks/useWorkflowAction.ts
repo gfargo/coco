@@ -138,6 +138,18 @@ type ReflogListItem = NonNullable<LogInkContext['reflog']>['entries'][number]
 // the loader copy shown over the history surface while they run. Any
 // id NOT in this map runs without the full-screen loader (local-only
 // mutations repaint fast enough that a loader would just flicker).
+/**
+ * How long `y` is ignored on a confirm coco raises by itself after an
+ * async action (force-push offer, force-delete, switch to new branch).
+ * Long enough to swallow a keystroke already in flight, short enough
+ * that a deliberate `y` after reading the prompt still works.
+ */
+export const UNREQUESTED_CONFIRM_GUARD_MS = 300
+
+function unrequestedConfirmArmedAt(): number {
+  return Date.now() + UNREQUESTED_CONFIRM_GUARD_MS
+}
+
 const REMOTE_OP_LOADERS: Record<string, RemoteOpState> = {
   'fetch-remotes': { kind: 'fetch', label: 'Fetching all remotes…' },
   'pull-current-branch': { kind: 'pull', label: 'Pulling from origin…' },
@@ -1798,7 +1810,7 @@ export function useWorkflowAction(
     // scans those too.
     const deleteFailureText = [result?.message, ...((result as { details?: string[] } | undefined)?.details || [])].join('\n')
     if (id === 'delete-branch' && !result?.ok && isBranchNotFullyMergedError(deleteFailureText) && !frameChanged) {
-      dispatch({ type: 'setPendingConfirmation', value: 'force-delete-branch' })
+      dispatch({ type: 'setPendingConfirmation', value: 'force-delete-branch', armedAt: unrequestedConfirmArmedAt() })
     }
     // After a successful create-branch-here, offer to switch onto the
     // newly created branch. The branch name travels in `payload` (the
@@ -1812,6 +1824,7 @@ export function useWorkflowAction(
           type: 'setPendingConfirmation',
           value: 'checkout-created-branch',
           payload: branchName,
+          armedAt: unrequestedConfirmArmedAt(),
         })
       }
     }
@@ -1826,6 +1839,7 @@ export function useWorkflowAction(
           type: 'setPendingConfirmation',
           value: 'checkout-created-branch',
           payload: branchName,
+          armedAt: unrequestedConfirmArmedAt(),
         })
       }
     }
@@ -1842,6 +1856,7 @@ export function useWorkflowAction(
       dispatch({
         type: 'setPendingConfirmation',
         value: id === 'push-current-branch' ? 'force-push-current-branch' : 'force-push-selected-branch',
+        armedAt: unrequestedConfirmArmedAt(),
       })
     }
     // #1356 — a diverged `pull --ff-only` offers the rebase/merge

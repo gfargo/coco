@@ -331,7 +331,11 @@ ${errorMessage}
 
   await handleResult({
     result: recapResult,
-    interactiveModeCallback: async () => {
+    // The approved (and possibly edited) text is the command's output. The
+    // callback used to log success only, so an interactive run printed
+    // nothing and the edit was lost.
+    interactiveModeCallback: async (result) => {
+      process.stdout.write(result + '\n', 'utf8')
       logSuccess()
     },
     mode: MODE as 'interactive' | 'stdout',
