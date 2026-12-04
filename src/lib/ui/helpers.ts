@@ -65,12 +65,15 @@ ${BUILD_VERSION ? chalk.bgGreen(`\xa0v${BUILD_VERSION}\xa0`) : ''}
 `
 )
 
-export const getCommandUsageHeader = (command: string) => {
-  return chalk.green(
-    `${USAGE_BANNER}\n${chalk.white('Command:')}\n\xa0\xa0\xa0\xa0\xa0 $0 ${chalk.greenBright(
-      command
-    )} [options]`
-  )
+/**
+ * Header for a subcommand's `--help`: the usage line, then the command's
+ * description. It used to open with the 6-line logo and left the
+ * description out (design review 2026-12).
+ */
+export const getCommandUsageHeader = (command: string | readonly string[], description?: string) => {
+  const spec = Array.isArray(command) ? command[0] : command
+  const usage = `Usage: $0 ${chalk.greenBright(spec)} [options]`
+  return description ? `${usage}\n\n${description}` : usage
 }
 
 export const CONFIG_ALREADY_EXISTS = (path: string) => {

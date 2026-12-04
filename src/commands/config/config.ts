@@ -1,5 +1,4 @@
 import { Arguments, Argv } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export const CONFIG_ACTIONS = ['get', 'set', 'unset', 'list'] as const
@@ -49,5 +48,4 @@ export const builder = (yargs: Argv) => {
       }
       return true
     })
-    .usage(getCommandUsageHeader(command))
 }

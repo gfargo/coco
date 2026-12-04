@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import yargs from 'yargs'
+import yargs, { type Argv } from 'yargs'
 import agent from './commands/agent'
 import amend from './commands/amend'
 import blame from './commands/blame'
@@ -57,9 +57,43 @@ import { WorkspaceOptions } from './commands/workspace/config'
 import { Config } from './lib/config/types'
 import * as types from './lib/types'
 import { handleFatalError } from './lib/ui/handleFatalError'
+import { getCommandUsageHeader } from './lib/ui/helpers'
+import { formatUsageFailure, USAGE_EXIT_CODE } from './lib/ui/usageFailure'
+import { applyColorChoice, resolveColorChoice } from './lib/ui/colorMode'
 import { emitVersionJson } from './lib/ui/versionInfo'
 import commandExecutor from './lib/utils/commandExecutor'
 import { exitQuietlyOnBrokenPipe } from './lib/utils/brokenPipe'
+
+/**
+ * Subcommand `--help` opens with the usage line and the command's own
+ * description (design review 2026-12). Applied here, where each command's
+ * `desc` is in hand, after the command's builder has set its options.
+ */
+function withCommandHelp(cmd: { command: string | readonly string[]; desc: string; builder: (yargs: Argv) => unknown }) {
+  return (yargs: Argv) => {
+    const built = (cmd.builder(yargs) as Argv).usage(getCommandUsageHeader(cmd.command, cmd.desc))
+    // The command's own options first, then the flags every command
+    // inherits under their own heading, so the globals don't crowd them.
+    // `getOptions()` exists at runtime but isn't in the public Argv type.
+    const options = (built as unknown as { getOptions: () => { key: Record<string, unknown>; alias: Record<string, string[]> } }).getOptions()
+    const globalNames = new Set(GLOBAL_OPTION_KEYS.flatMap((key) => [key, ...(options.alias[key] || [])]))
+    const isGlobal = (key: string) =>
+      globalNames.has(key) || (options.alias[key] || []).some((alias) => globalNames.has(alias))
+    // One entry per option: an alias of a key already listed would print
+    // the option twice.
+    const own: string[] = []
+    const listed = new Set<string>()
+    for (const key of Object.keys(options.key)) {
+      if (isGlobal(key) || listed.has(key)) continue
+      own.push(key)
+      listed.add(key)
+      for (const alias of options.alias[key] || []) listed.add(alias)
+    }
+    return built.group(own, 'Options:').group([...GLOBAL_OPTION_KEYS], 'Global options:')
+  }
+}
+
+const GLOBAL_OPTION_KEYS: readonly string[] = ['repo', 'verbose', 'quiet', 'json', 'color', 'ascii', 'help', 'version']
 
 const y = yargs()
 
@@ -119,6 +153,14 @@ y.option('json', {
 // locale / TERM / COCO_ASCII env var when unset (see
 // `workstation/chrome/asciiMode.ts`); the flag is for terminals that slip
 // past detection or users who just want it on.
+// Global `--color` / `--no-color`. Applied in `main()` from the raw args
+// (see `lib/ui/colorMode.ts`); declared here so yargs accepts and documents it.
+y.option('color', {
+  type: 'boolean',
+  description: 'Colorize output. --no-color (or NO_COLOR) turns it off; default: auto.',
+  global: true,
+})
+
 y.option('ascii', {
   type: 'boolean',
   description: 'Render the TUI with ASCII-only glyphs (for non-UTF-8 terminals).',
@@ -165,161 +207,161 @@ y.command<DefaultRouteArgv>(
 y.command<AgentCommandOptions>(
   agent.command,
   agent.desc,
-  agent.builder,
+  withCommandHelp(agent),
   agent.handler
 )
 
 y.command<McpOptions>(
   mcp.command,
   mcp.desc,
-  mcp.builder,
+  withCommandHelp(mcp),
   mcp.handler
 )
 
 y.command<CommitOptions>(
   commit.command,
   commit.desc,
-  commit.builder,
+  withCommandHelp(commit),
   commit.handler
 )
 
 y.command<AmendOptions>(
   amend.command,
   amend.desc,
-  amend.builder,
+  withCommandHelp(amend),
   amend.handler
 )
 
 y.command<ChangelogOptions>(
   changelog.command,
   changelog.desc,
-  changelog.builder,
+  withCommandHelp(changelog),
   changelog.handler
 )
 
 y.command<RecapOptions>(
   recap.command,
   recap.desc,
-  recap.builder,
+  withCommandHelp(recap),
   recap.handler
 )
 
 y.command<ReviewOptions>(
   review.command,
   review.desc,
-  review.builder,
+  withCommandHelp(review),
   review.handler
 )
 
 y.command<ResolveOptions>(
   resolve.command,
   resolve.desc,
-  resolve.builder,
+  withCommandHelp(resolve),
   resolve.handler
 )
 
 y.command<InitOptions>(
   init.command,
   init.desc,
-  init.builder,
+  withCommandHelp(init),
   init.handler
 )
 
 y.command<DoctorOptions>(
   doctor.command,
   doctor.desc,
-  doctor.builder,
+  withCommandHelp(doctor),
   doctor.handler
 )
 
 y.command<LogOptions>(
   log.command,
   log.desc,
-  log.builder,
+  withCommandHelp(log),
   log.handler
 )
 
 y.command<BlameOptions>(
   blame.command,
   blame.desc,
-  blame.builder,
+  withCommandHelp(blame),
   blame.handler
 )
 
 y.command<LintOptions>(
   lint.command,
   lint.desc,
-  lint.builder,
+  withCommandHelp(lint),
   lint.handler
 )
 
 y.command<UiOptions>(
   ui.command,
   ui.desc,
-  ui.builder,
+  withCommandHelp(ui),
   ui.handler
 )
 
 y.command<WorkspaceOptions>(
   workspace.command,
   workspace.desc,
-  workspace.builder,
+  withCommandHelp(workspace),
   workspace.handler
 )
 
 y.command<WatchOptions>(
   watch.command,
   watch.desc,
-  watch.builder,
+  withCommandHelp(watch),
   watch.handler
 )
 
 y.command<CacheOptions>(
   cache.command,
   cache.desc,
-  cache.builder,
+  withCommandHelp(cache),
   cache.handler
 )
 
 y.command<ConfigCmdOptions>(
   configCmd.command,
   configCmd.desc,
-  configCmd.builder,
+  withCommandHelp(configCmd),
   configCmd.handler
 )
 
 y.command<HooksOptions>(
   hooks.command,
   hooks.desc,
-  hooks.builder,
+  withCommandHelp(hooks),
   hooks.handler
 )
 
 y.command<IssuesOptions>(
   issues.command,
   issues.desc,
-  issues.builder,
+  withCommandHelp(issues),
   issues.handler
 )
 
 y.command<PrCreateOptions>(
   prCreate.command,
   prCreate.desc,
-  prCreate.builder,
+  withCommandHelp(prCreate),
   prCreate.handler
 )
 
 y.command<PrsOptions>(
   prs.command,
   prs.desc,
-  prs.builder,
+  withCommandHelp(prs),
   prs.handler
 )
 
 y.command<StackOptions>(
   stack.command,
   stack.desc,
-  stack.builder,
+  withCommandHelp(stack),
   stack.handler
 )
 
@@ -361,11 +403,16 @@ const FISH_COMPLETION_SUBCOMMANDS: Array<{ name: string; desc: string }> = [
   { name: firstCommandToken(stack.command), desc: stack.desc },
 ]
 
+const DOCS_URL = 'https://github.com/gfargo/coco/wiki/Command-Reference'
+
+const KNOWN_COMMANDS = [...FISH_COMPLETION_SUBCOMMANDS.map(({ name }) => name), 'completion']
+
 const FISH_COMPLETION_GLOBAL_FLAGS: Array<{ name: string; desc: string }> = [
   { name: 'repo', desc: 'Target a specific repository directory instead of the current working directory.' },
   { name: 'verbose', desc: 'Print verbose diagnostic output.' },
   { name: 'quiet', desc: 'Suppress non-error status output.' },
   { name: 'json', desc: 'Emit machine-readable JSON to stdout (supported commands only).' },
+  { name: 'no-color', desc: 'Turn off colored output.' },
   { name: 'ascii', desc: 'Render the TUI with ASCII-only glyphs (for non-UTF-8 terminals).' },
   { name: 'help', desc: 'Show help.' },
 ]
@@ -440,6 +487,8 @@ import { runPrefetchFromEnv } from './lib/parsers/default/__tree_sitter__/prefet
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2)
   exitQuietlyOnBrokenPipe(process.stdout)
+  // Before anything prints, so help and usage errors honor it too.
+  applyColorChoice(resolveColorChoice(rawArgs, process.env))
 
   // `coco completion fish` short-circuits before yargs ever parses —
   // yargs' own hidden `completion` command only knows the bash/zsh
@@ -464,7 +513,24 @@ async function main(): Promise<void> {
   // (e.g. `cache <subcommand>`) are still accepted.
   // --no-<flag> negations of declared booleans are automatically allowed by
   // yargs and are not affected by this setting.
-  y.strictOptions().help().parse(rawArgs)
+  // Usage errors print one line plus a pointer to the command's help and
+  // exit 2, instead of the full help screen and exit 1 (design review
+  // 2026-12). Errors thrown by a handler are not usage errors; rethrow them
+  // to the existing handling.
+  y.fail((message, error) => {
+    if (error) throw error
+    process.stderr.write(`${formatUsageFailure(message || 'Invalid arguments', rawArgs, KNOWN_COMMANDS)}\n`)
+    throw new CommandExitError(USAGE_EXIT_CODE, message || 'usage error')
+  })
+  y
+    .strictOptions()
+    .help()
+    .alias('h', 'help')
+    .example('coco', 'Open the TUI (or setup on first run)')
+    .example('coco commit', 'Write a commit message for the staged changes')
+    .example('coco changelog > CHANGELOG.md', 'Write a changelog for the current branch to a file')
+    .epilogue(`Docs: ${DOCS_URL}`)
+    .parse(rawArgs)
 }
 
 main().catch((error) => {

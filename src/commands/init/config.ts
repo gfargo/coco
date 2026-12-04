@@ -1,5 +1,4 @@
 import { Argv, Arguments, Options } from 'yargs'
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export type InstallationScope = 'global' | 'project'
@@ -30,5 +29,5 @@ export const options = {
 } as Record<string, Options>
 
 export const builder = (yargs: Argv) => {
-  return yargs.options(options).usage(getCommandUsageHeader(command))
+  return yargs.options(options)
 }

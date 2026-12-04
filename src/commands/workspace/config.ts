@@ -1,6 +1,5 @@
 import { Arguments, Argv, Options } from 'yargs'
 
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { getLogInkThemePresets, LogInkThemePreset } from '../../workstation/chrome/theme'
 import { BaseCommandOptions } from '../types'
 
@@ -45,5 +44,5 @@ export const options = {
 } as Record<string, Options>
 
 export const builder = (yargs: Argv): Argv => {
-  return yargs.options(options).usage(getCommandUsageHeader('workspace'))
+  return yargs.options(options)
 }

@@ -151,7 +151,7 @@ describe('lint command handler', () => {
     await expect(handler(baseArgv, logger)).rejects.toMatchObject({ code: 0 })
   })
 
-  it('exits 1 when a commit fails validation under the default --severity error', async () => {
+  it('exits 2 when a commit fails validation under the default --severity error', async () => {
     const log = record(['sha1', 'sha1', '', 'Jane', '2026-01-01', 'bad message', ''])
     mockApplyRepoFlag.mockReturnValue(makeGit({ log }))
     mockValidateCommitMessage.mockResolvedValue({
@@ -160,7 +160,7 @@ describe('lint command handler', () => {
       warnings: [],
     })
 
-    await expect(handler(baseArgv, logger)).rejects.toMatchObject({ code: 1 })
+    await expect(handler(baseArgv, logger)).rejects.toMatchObject({ code: 2 })
   })
 
   it('emits a machine-readable array under --json', async () => {
@@ -345,7 +345,7 @@ describe('lint command handler', () => {
 
       await expect(
         handler({ ...baseArgv, fix: true, severity: 'warning' }, logger)
-      ).rejects.toMatchObject({ code: 1 })
+      ).rejects.toMatchObject({ code: 2 })
 
       expect(mockExecuteRebasePlan).not.toHaveBeenCalled()
       expect(logger.log).toHaveBeenCalledWith(
@@ -354,7 +354,7 @@ describe('lint command handler', () => {
       )
     })
 
-    it('exits 1 when only some failing commits could be reworded', async () => {
+    it('exits 2 when only some failing commits could be reworded', async () => {
       const log =
         record(['sha1', 'sha1', '', 'Jane', '2026-01-01', 'bad message 1', '']) +
         record(['sha2', 'sha2', '', 'Jane', '2026-01-02', 'bad message 2', ''])
@@ -368,7 +368,7 @@ describe('lint command handler', () => {
       mockExecuteChain.mockResolvedValue({ subject: 'fix: a conforming subject' })
       mockExecuteRebasePlan.mockResolvedValue({ ok: true, message: 'Rebase applied — 1 of 2 commits reworded' })
 
-      await expect(handler({ ...baseArgv, fix: true }, logger)).rejects.toMatchObject({ code: 1 })
+      await expect(handler({ ...baseArgv, fix: true }, logger)).rejects.toMatchObject({ code: 2 })
 
       expect(mockExecuteRebasePlan).toHaveBeenCalledTimes(1)
     })
@@ -473,7 +473,7 @@ describe('lint command handler', () => {
       }
     })
 
-    it('exits 1 when a warn commit remains after --fix under --severity warning', async () => {
+    it('exits 2 when a warn commit remains after --fix under --severity warning', async () => {
       const log =
         record(['sha1', 'sha1', '', 'Jane', '2026-01-01', 'bad message', '']) +
         record(['sha2', 'sha2', '', 'Jane', '2026-01-02', 'feat: a warn-only subject', ''])
@@ -487,7 +487,7 @@ describe('lint command handler', () => {
 
       await expect(
         handler({ ...baseArgv, fix: true, severity: 'warning' }, logger)
-      ).rejects.toMatchObject({ code: 1 })
+      ).rejects.toMatchObject({ code: 2 })
 
       expect(mockExecuteRebasePlan).toHaveBeenCalledTimes(1)
     })

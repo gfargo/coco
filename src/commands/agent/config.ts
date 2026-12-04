@@ -1,6 +1,5 @@
 import { Arguments, Argv, Options } from 'yargs'
 
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 import { AgentOperation } from '../../operations/agent'
 
@@ -41,4 +40,3 @@ export const builder = (yargs: Argv) => yargs
     }
     return true
   })
-  .usage(getCommandUsageHeader(command))

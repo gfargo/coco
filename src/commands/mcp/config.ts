@@ -1,6 +1,5 @@
 import { Arguments, Argv } from 'yargs'
 
-import { getCommandUsageHeader } from '../../lib/ui/helpers'
 import { BaseCommandOptions } from '../types'
 
 export interface McpOptions extends BaseCommandOptions {
@@ -19,7 +18,6 @@ export const options = {
 } as const
 export const builder = (yargs: Argv) =>
   yargs
-    .usage(getCommandUsageHeader(command))
     .options(options)
     .epilogue(
       'When --repo is omitted the server starts without a pre-bound repository. ' +

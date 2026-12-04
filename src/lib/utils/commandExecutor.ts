@@ -1,4 +1,5 @@
 import chalk from 'chalk'
+import { getProviderKeySetup, getProviderLabel, PROVIDER_AUTH_DOCS_URL } from '../config/services/providerKeySetup'
 import { Argv } from 'yargs'
 import { loadConfig } from '../config/utils/loadConfig'
 import { Logger } from './logger'
@@ -68,6 +69,9 @@ function formatNetworkError(error: LangChainNetworkError, logger: Logger): void 
  * Ollama / OpenAI-compatible / managed-provider users through the
  * right next step.
  */
+/** Where a user-level key goes; project config files ignore credentials. */
+const GLOBAL_CONFIG_HINT = '`~/.config/coco/config.json`'
+
 function formatAuthenticationError(error: LangChainAuthenticationError, logger: Logger): void {
   const provider = error.provider || 'LLM service'
   const endpoint = error.endpoint
@@ -82,21 +86,22 @@ function formatAuthenticationError(error: LangChainAuthenticationError, logger: 
   logger.error('\nTroubleshooting:', { color: 'cyan' })
   logger.error('  • Verify your API key is correct and has not expired', { color: 'white' })
 
-  // Provider-specific env var hint when we know the provider.
-  if (provider === 'openai' || provider === 'OpenAI') {
-    logger.error('  • Set `OPENAI_API_KEY` in your shell or `service.authentication.credentials.apiKey` in config', { color: 'white' })
-  } else if (provider === 'anthropic' || provider === 'Anthropic') {
-    logger.error('  • Set `ANTHROPIC_API_KEY` in your shell or `service.authentication.credentials.apiKey` in config', { color: 'white' })
-  } else if (provider === 'ollama' || provider === 'Ollama') {
-    logger.error('  • Ollama usually does not need a key — check `service.endpoint` and that `ollama serve` is running', { color: 'white' })
-  } else if (provider === 'openai-compatible') {
-    logger.error('  • OpenAI-compatible endpoints need both `service.endpoint` and a valid API key', { color: 'white' })
+  // Provider-specific hint, from the same table the env loader reads.
+  const setup = getProviderKeySetup(error.provider)
+  if (setup.kind === 'env') {
+    const names = setup.envVars.map((name) => `\`${name}\``).join(' or ')
+    logger.error(`  • Set ${names} in your shell, or \`service.authentication\` in ${GLOBAL_CONFIG_HINT}`, { color: 'white' })
+  } else if (setup.kind === 'local') {
+    logger.error(`  • ${getProviderLabel(error.provider)} usually needs no key: check \`service.endpoint\` and that the server is running`, { color: 'white' })
+  } else if (setup.kind === 'aws') {
+    logger.error('  • Bedrock uses the AWS credential chain: check `AWS_PROFILE` or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`', { color: 'white' })
   } else {
-    logger.error('  • Ensure the API key is set in your environment or config', { color: 'white' })
+    logger.error(`  • Set \`service.authentication\` in ${GLOBAL_CONFIG_HINT} (project \`.coco.config.json\` files ignore keys)`, { color: 'white' })
   }
 
-  logger.error('  • Run `coco init` to (re)configure your provider + key', { color: 'white' })
+  logger.error('  • Run `coco init` to set up your provider and key again', { color: 'white' })
   logger.error('  • Run `coco doctor` to inspect the active config sources', { color: 'white' })
+  logger.error(`  • Docs: ${PROVIDER_AUTH_DOCS_URL}`, { color: 'white' })
 
   logger.verbose(`\nOriginal error: ${error.message}`, { color: 'gray' })
 }

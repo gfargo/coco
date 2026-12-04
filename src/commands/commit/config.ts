@@ -1,6 +1,5 @@
 import { Arguments, Argv, Options } from 'yargs';
 import { z } from 'zod';
-import { getCommandUsageHeader } from '../../lib/ui/helpers';
 import { BaseCommandOptions } from '../types';
 
 export interface CommitOptions extends BaseCommandOptions {
@@ -230,5 +229,4 @@ export const builder = (yargs: Argv) => {
   return yargs
     .options(options)
     .check((argv) => validateCommitArgv(argv))
-    .usage(getCommandUsageHeader(command))
 }
