@@ -368,6 +368,7 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     contexts: ['normal'],
   },
   {
+    // #882. `gP`, not `gp`: `gp` is the single-PR panel for the current branch.
     id: 'navigatePullRequestTriage',
     keys: ['gP'],
     label: t(en, 'keymap.binding.navigatePullRequestTriage.label'),
@@ -408,6 +409,7 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     contexts: ['normal'],
   },
   {
+    // #784. `gB`, not `gb` (branches).
     id: 'navigateBisect',
     keys: ['gB'],
     label: t(en, 'keymap.binding.navigateBisect.label'),
@@ -415,6 +417,7 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     contexts: ['normal'],
   },
   {
+    // #932. Capital M so it is not read as `m` (mark compare base).
     id: 'navigateSubmodules',
     keys: ['gM'],
     label: t(en, 'keymap.binding.navigateSubmodules.label'),
@@ -422,6 +425,7 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     contexts: ['normal'],
   },
   {
+    // `gn` for network/remotes; `gr` was already reflog.
     id: 'navigateRemotes',
     keys: ['gn'],
     label: t(en, 'keymap.binding.navigateRemotes.label'),
@@ -429,6 +433,8 @@ export const LOG_INK_KEY_BINDINGS: LogInkKeyBinding[] = [
     contexts: ['normal'],
   },
   {
+    // Blame loads lazily and is cached per path. `b` is free in these
+    // contexts; elsewhere it pages or marks a bisect commit bad.
     id: 'navigateBlame',
     keys: ['b'],
     label: t(en, 'keymap.binding.navigateBlame.label'),
