@@ -1,5 +1,6 @@
 import { GitLogRow } from '../../git/logData'
-import { getLogInkInputEvents, PUSH_SUB_CHOICE } from './inkInput'
+import { getLogInkInputEvents, getLogInkPaletteExecuteEvents, PUSH_SUB_CHOICE } from './inkInput'
+import { getLogInkWorkflowActionById } from './inkWorkflows'
 import { applyLogInkAction, createLogInkState } from './inkViewModel'
 
 // Raw mode turns off the terminal's ISIG and IXON, so Ctrl+<letter> reaches
@@ -100,5 +101,66 @@ describe('Ctrl+<letter> keys', () => {
     expect(getLogInkInputEvents(state, '', { ctrl: true, downArrow: true })).toEqual(
       getLogInkInputEvents(state, '', { downArrow: true })
     )
+  })
+})
+
+describe('confirms coco raises on its own (force-push offer, ...)', () => {
+  const offer = (armedAt?: number) =>
+    applyLogInkAction(createLogInkState(rows), {
+      type: 'setPendingConfirmation',
+      value: 'force-push-current-branch',
+      armedAt,
+    })
+
+  it('ignore a `y` typed before the guard window ends', () => {
+    // Push rejected, offer appears at t=1000; a `y` meant for yank lands at t=1100.
+    expect(getLogInkInputEvents(offer(1300), 'y', {}, { now: 1100 })).toEqual([])
+  })
+
+  it('accept `y` once the guard window has passed', () => {
+    expect(getLogInkInputEvents(offer(1300), 'y', {}, { now: 1300 })).not.toEqual([])
+  })
+
+  it('still dismiss on `n` inside the guard window', () => {
+    expect(getLogInkInputEvents(offer(1300), 'n', {}, { now: 1100 })).toContainEqual({
+      type: 'action',
+      action: { type: 'setPendingConfirmation', value: undefined },
+    })
+  })
+
+  it('leave user-requested confirms (no armedAt) answerable immediately', () => {
+    expect(getLogInkInputEvents(offer(undefined), 'y', {}, { now: 0 })).not.toEqual([])
+  })
+
+  it('clear the guard when the confirm closes', () => {
+    const closed = applyLogInkAction(offer(1300), { type: 'setPendingConfirmation', value: undefined })
+    expect(closed.pendingConfirmationArmedAt).toBeUndefined()
+  })
+})
+
+describe('copy-last-error palette command', () => {
+  const command = () => {
+    const workflow = getLogInkWorkflowActionById('copy-last-error')!
+    return { id: workflow.id, kind: 'workflow' as const, keys: '', label: workflow.label, description: workflow.description, requiresConfirmation: false }
+  }
+
+  it('copies the full text of the last error, even after a later status replaced it', () => {
+    let state = applyLogInkAction(createLogInkState(rows), {
+      type: 'setStatus',
+      value: 'error: failed to push\nhint: pull first',
+      kind: 'error',
+    })
+    state = applyLogInkAction(state, { type: 'setStatus', value: 'fetched origin', kind: 'success' })
+
+    expect(getLogInkPaletteExecuteEvents(command() as never, state)).toEqual([
+      { type: 'yankText', value: 'error: failed to push\nhint: pull first', label: 'last error' },
+    ])
+  })
+
+  it('says there is nothing to copy before any error', () => {
+    const events = getLogInkPaletteExecuteEvents(command() as never, createLogInkState(rows))
+    expect(events).toEqual([
+      { type: 'action', action: expect.objectContaining({ type: 'setStatus', value: 'no error to copy' }) },
+    ])
   })
 })

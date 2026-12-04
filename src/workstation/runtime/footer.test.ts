@@ -161,6 +161,36 @@ describe('renderFooter', () => {
     expect(row1.props.children).toHaveLength(2)
   })
 
+  it('a multi-line error shows its first line plus a count, never wrapping past the footer', () => {
+    const stderr = [
+      "error: failed to push some refs to 'origin'",
+      "hint: Updates were rejected because the tip of your current branch is behind",
+      "hint: its remote counterpart. Integrate the remote changes (e.g.",
+      '',
+    ].join('\n')
+    const tree = asNode(render(makeState({ statusMessage: stderr, statusKind: 'error' })))
+    expect(childAt(tree, 1).props.children).toBe("✗ error: failed to push some refs to 'origin' (+2 more lines)")
+  })
+
+  it('cuts the status row to the terminal width', () => {
+    const theme = createLogInkTheme({ noColor: false })
+    const long = 'x'.repeat(200)
+    const tree = asNode(renderFooter(
+      createElement,
+      { Box, Text },
+      makeState({ statusMessage: long, statusKind: 'error' }),
+      baseContext,
+      theme,
+      undefined,
+      0,
+      false,
+      80
+    ))
+    const body = String(childAt(tree, 1).props.children)
+    expect(body.length).toBeLessThanOrEqual(78)
+    expect(body.startsWith('✗ xxx')).toBe(true)
+  })
+
   it('warning status renders with ⚠ prefix + warning color + bold', () => {
     // The yellow / warning kind sits between info and error — used
     // for ops that succeeded with caveats (no upstream, dirty

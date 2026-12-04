@@ -70,7 +70,10 @@ describe('handleChangelogInput', () => {
     expect(handleChangelogInput(changelogState(), 'y', {}, {})).toEqual([{ type: 'yankChangelog' }])
     expect(handleChangelogInput(changelogState(), 'E', {}, {})).toEqual([{ type: 'openChangelogInEditor' }])
     expect(handleChangelogInput(changelogState(), 'c', {}, {})).toEqual([{ type: 'startCreatePullRequest' }])
-    expect(handleChangelogInput(changelogState(), 'r', {}, {})).toEqual([{ type: 'regenerateChangelog' }])
+    // r re-runs the LLM, so it raises a y-confirm instead of regenerating outright
+    expect(handleChangelogInput(changelogState(), 'r', {}, {})).toEqual([
+      { type: 'action', action: { type: 'setPendingConfirmation', value: 'regenerate-changelog' } },
+    ])
   })
 
   it('returns null for an unmatched key', () => {

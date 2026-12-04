@@ -246,6 +246,19 @@ describe('recap command', () => {
     )
   })
 
+  it('prints the approved (possibly edited) recap in interactive mode', async () => {
+    argv.interactive = true
+    const writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    try {
+      await handler(argv, logger)
+      const opts = mockHandleResult.mock.calls[0][0] as { interactiveModeCallback: (r: string) => Promise<void> }
+      await opts.interactiveModeCallback('Edited recap text')
+      expect(writeSpy).toHaveBeenCalledWith('Edited recap text\n', 'utf8')
+    } finally {
+      writeSpy.mockRestore()
+    }
+  })
+
   it('resolves interactive mode when --interactive is passed', async () => {
     argv.interactive = true
     await handler(argv, logger)

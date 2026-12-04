@@ -1653,6 +1653,31 @@ export function getLogInkWorkflowActions(): LogInkWorkflowAction[] {
       targets: 'single',
     },
     {
+      // The footer status row shows one line; this copies the whole text
+      // of the last error (multi-line git stderr included). Handled in
+      // the palette executor, not runWorkflowAction.
+      id: 'copy-last-error',
+      key: '',
+      label: 'Copy last error',
+      description: 'Copy the full text of the most recent error message to the clipboard.',
+      kind: 'normal',
+      requiresConfirmation: false,
+      targets: 'single',
+    },
+    {
+      // `r` in the changelog view. Re-runs the LLM with the cache
+      // skipped, so it gets the same y-confirm as the other AI
+      // workflows. Resolved in the confirm handler, not runWorkflowAction.
+      id: 'regenerate-changelog',
+      key: '',
+      label: 'Regenerate changelog',
+      description: 'Skip the cached changelog and run the model again.',
+      kind: 'ai',
+      requiresConfirmation: true,
+      estimatedTokens: 2500,
+      targets: 'single',
+    },
+    {
       id: 'discard-rebase-plan',
       key: '',
       label: 'Discard rebase plan',

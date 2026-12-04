@@ -202,11 +202,20 @@ export function renderFooter(
     if (isInfo) return theme.ascii ? 'i' : 'ℹ'
     return ''
   })()
-  const statusBody = rawTrailing
+  // The status row is one row tall. A multi-line message (git stderr)
+  // shows its first line plus a count of the rest, cut to the width, so
+  // it can't wrap past the footer. `copy-last-error` copies the full text.
+  const statusLines = rawTrailing.split(/\r?\n/).filter((line) => line.trim() !== '')
+  const extraLines = statusLines.length - 1
+  const firstLine = (statusLines[0] ?? '') + (extraLines > 0 ? ` (+${extraLines} more ${extraLines === 1 ? 'line' : 'lines'})` : '')
+  const fullStatusBody = firstLine
     ? glyph
-      ? `${glyph} ${rawTrailing}`
-      : rawTrailing
+      ? `${glyph} ${firstLine}`
+      : firstLine
     : ''
+  const statusBody = width !== undefined
+    ? truncateCells(fullStatusBody, Math.max(0, width - 2))
+    : fullStatusBody
 
   // Row 2 color picks. Each kind gets its own theme color so success
   // and loading are visually distinct (was conflated under `accent`

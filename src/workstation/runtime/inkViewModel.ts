@@ -713,6 +713,14 @@ export type LogInkState = {
    */
   pendingConfirmationKeepStatusOnDismiss?: boolean
   /**
+   * Epoch ms before which `y` does not accept the pending confirmation.
+   * Set only for confirms coco raises on its own after an async action
+   * finishes (the force-push offer after a rejected push, force-delete,
+   * switch to a new branch). Those appear while the user may still be
+   * typing, so a `y` meant for yank must not confirm a force push.
+   */
+  pendingConfirmationArmedAt?: number
+  /**
    * Set when a `checkout-branch` was rejected because the branch is
    * already checked out in another worktree (#1175). Carries the branch
    * the user tried to check out and the worktree holding it (+ whether
@@ -816,6 +824,13 @@ export type LogInkState = {
    */
   statusGroupHeaderFocused: boolean
   statusMessage?: string
+  /**
+   * Full text of the most recent error status. The footer shows only the
+   * first line of a status, so a multi-line git stderr stays reachable
+   * through the `copy-last-error` palette command after the next status
+   * replaces it.
+   */
+  lastErrorMessage?: string
   /**
    * Visual category for `statusMessage` — drives footer styling.
    *   - 'info'    (default) : info-color text + `ℹ ` glyph (or ASCII
@@ -1256,7 +1271,7 @@ export type LogInkAction =
   | { type: 'setStatus'; value?: string; kind?: 'info' | 'error' | 'success' | 'warning'; loading?: boolean; ttl?: 'echo' | 'result' | 'advisory' }
   | { type: 'setPendingPullRequestBodyDraft'; value: boolean }
   | { type: 'setWorkflowAction'; value?: string }
-  | { type: 'setPendingConfirmation'; value?: string; payload?: string; keepStatusOnDismiss?: boolean }
+  | { type: 'setPendingConfirmation'; value?: string; payload?: string; keepStatusOnDismiss?: boolean; armedAt?: number }
   | { type: 'setWorktreeCheckoutConflict'; value?: { branch: string; worktreePath: string; dirty: boolean } }
   | { type: 'setPendingChoice'; value?: LogInkChoicePrompt }
   | { type: 'setPendingItemAction'; value?: LogInkPendingItemAction }
@@ -1619,6 +1634,7 @@ function withPushedRepoFrame(
     pendingConfirmationId: undefined,
     pendingConfirmationPayload: undefined,
     pendingConfirmationKeepStatusOnDismiss: undefined,
+    pendingConfirmationArmedAt: undefined,
     // #1429 — a choice prompt raised in the parent (or its worktree-
     // checkout-conflict sibling) references the PARENT repo's git call;
     // it can't be answered meaningfully after drilling into a submodule.
@@ -1756,6 +1772,7 @@ function withPoppedRepoFrame(state: LogInkState): LogInkState {
     pendingConfirmationId: undefined,
     pendingConfirmationPayload: undefined,
     pendingConfirmationKeepStatusOnDismiss: undefined,
+    pendingConfirmationArmedAt: undefined,
     // #1429 — mirror of the push-time clear above; a choice prompt from
     // the popped (child) frame is equally meaningless once back in the
     // parent's context.
@@ -2167,6 +2184,7 @@ export function createLogInkState(
     pendingConfirmationId: undefined,
     pendingConfirmationPayload: undefined,
     pendingConfirmationKeepStatusOnDismiss: undefined,
+    pendingConfirmationArmedAt: undefined,
     pendingKey: undefined,
     focus: 'commits',
     zoomedPane: undefined,
@@ -2979,6 +2997,7 @@ export function applyLogInkAction(state: LogInkState, action: LogInkAction): Log
       return {
         ...state,
         statusMessage: action.value,
+        lastErrorMessage: action.kind === 'error' && action.value ? action.value : state.lastErrorMessage,
         // Clearing the message resets kind to undefined so a previous
         // 'error' doesn't bleed into the next info update. Explicit
         // 'info' also clears kind for the same reason.
@@ -3009,6 +3028,7 @@ export function applyLogInkAction(state: LogInkState, action: LogInkAction): Log
         pendingConfirmationId: undefined,
         pendingConfirmationPayload: undefined,
         pendingConfirmationKeepStatusOnDismiss: undefined,
+        pendingConfirmationArmedAt: undefined,
         pendingKey: undefined,
       }
     case 'setPendingConfirmation':
@@ -3017,6 +3037,7 @@ export function applyLogInkAction(state: LogInkState, action: LogInkAction): Log
         pendingConfirmationId: action.value,
         pendingConfirmationPayload: action.value ? action.payload : undefined,
         pendingConfirmationKeepStatusOnDismiss: action.value ? Boolean(action.keepStatusOnDismiss) : undefined,
+        pendingConfirmationArmedAt: action.value ? action.armedAt : undefined,
         workflowActionId: action.value ? undefined : state.workflowActionId,
         // Only one modal prompt may own the keyboard (#1342): raising a
         // confirmation dismisses any open choice prompt so a `y` meant

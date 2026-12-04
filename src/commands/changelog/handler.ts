@@ -440,7 +440,12 @@ export const handler: CommandHandler<ChangelogArgv> = async (argv, logger) => {
 
   await handleResult({
     result: changelogMsg,
-    interactiveModeCallback: async () => {
+    // The approved (and possibly edited) text is the command's output. The
+    // callback used to log success only, so an interactive run printed
+    // nothing and the edit was lost.
+    interactiveModeCallback: async (result) => {
+      // With --write the file is the output; it was updated above.
+      if (!argv.write) process.stdout.write(result + '\n', 'utf8')
       logSuccess()
     },
     mode: MODE as 'interactive' | 'stdout',
