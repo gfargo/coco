@@ -13,7 +13,7 @@
 // Exit non-zero (and explain) on a problem; exit 0 when the release looks real.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -112,7 +112,21 @@ async function main() {
   const { writeFileSync } = await import("node:fs")
   writeFileSync(prevTgz, prevBuf)
 
-  const localDist = hashDist(extractTarball(localTgz, "local"))
+  const localDir = extractTarball(localTgz, "local")
+  rmSync(localTgz, { force: true })
+  // npm publish runs with --ignore-scripts (see .release-it.json), so nothing
+  // rebuilds after this check. The build embeds BUILD_VERSION, so a dist/
+  // built before the version bump would ship the old version string.
+  const builtVersion = /BUILD_VERSION = "([^"]+)"/.exec(
+    readFileSync(join(localDir, "package", "dist", "index.js"), "utf8"),
+  )?.[1]
+  if (builtVersion !== VERSION) {
+    die(
+      `dist/ was built for ${builtVersion ?? "an unknown version"}, not ${VERSION}.\n` +
+        `  Run \`npm run build\` after the version bump.`,
+    )
+  }
+  const localDist = hashDist(localDir)
   const prevDist = hashDist(extractTarball(prevTgz, "prev"))
 
   // Compare dist file trees.

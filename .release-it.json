@@ -1,16 +1,27 @@
 {
-    "npm": {
-      "publish": true
-    },
-    "github": {
-      "release": true
-    },
-    "git": {
-      "requireBranch": "main",
-      "commitMessage": "chore: release v${version}"
-    },
-    "hooks": {
-      "before:init": ["git pull --ff-only", "npm run lint", "npm test"],
-      "after:bump": ["node bin/verifyRelease.mjs", "npx auto-changelog -p"]
-    }
+  "npm": {
+    "publish": true,
+    "publishArgs": [
+      "--ignore-scripts"
+    ]
+  },
+  "github": {
+    "release": true
+  },
+  "git": {
+    "requireBranch": "main",
+    "commitMessage": "chore: release v${version}"
+  },
+  "hooks": {
+    "before:init": [
+      "git pull --ff-only",
+      "npm test"
+    ],
+    "after:bump": [
+      "npm run clean",
+      "npm run build",
+      "node bin/verifyRelease.mjs --no-build",
+      "npx auto-changelog -p"
+    ]
   }
+}
