@@ -12,6 +12,7 @@ import {
     LogInkState,
     LogInkView,
     getSelectedInkCommit,
+    isFilterableView,
     isLogInkNestedRepo,
     parseLogInkHistoryFetchPrefix,
 } from './inkViewModel'
@@ -2293,6 +2294,11 @@ export function getLogInkInputEvents(
   }
 
   if (inputValue === '/') {
+    // Only list views filter. On the rest the keystroke used to open an
+    // input that did nothing visible, then leaked its text into history.
+    if (state.focus !== 'sidebar' && !isFilterableView(state.activeView)) {
+      return [action({ type: 'setStatus', value: `no filter on the ${state.activeView} view`, kind: 'warning' })]
+    }
     return [action({ type: 'toggleFilterMode' })]
   }
 
@@ -2661,7 +2667,7 @@ export function getLogInkInputEvents(
   // rendered by `renderConfirmationPanel` — the runtime handler
   // re-resolves both branches off live context, so it ignores this
   // payload.
-  if (inputValue === 'r' && isBranchesViewTarget(state) && context.branchCount) {
+  if (inputValue === 'O' && isBranchesViewTarget(state) && context.branchCount) {
     const current = context.currentBranch
     const target = context.branchSelectedShortName
     if (!current) {
@@ -3550,8 +3556,36 @@ export function getLogInkInputEvents(
   // action — no confirmation prompt. Fires from either the dedicated
   // branches view or from the sidebar when the branches tab is focused
   // with items.
-  if (key.return && isBranchActionTarget(state) && context.branchCount) {
+  if (inputValue === 'c' && isBranchActionTarget(state) && context.branchCount) {
     return [{ type: 'runWorkflowAction', id: 'checkout-branch' }]
+  }
+
+  // Enter opens the branch's detail: what it has that the current branch
+  // doesn't (current..selected), through the same compare diff `m` uses.
+  // Checkout moved to `c` so Enter reads the same on every list.
+  if (key.return && isBranchActionTarget(state) && context.branchCount) {
+    // Not getCursoredCompareRef: that one reads the branches view only,
+    // and the sidebar's branches tab reaches this handler too.
+    const selected = context.branchSelectedShortName
+    const base = context.currentBranch
+    if (!selected) {
+      return [action({ type: 'setStatus', value: 'No branch under cursor', kind: 'warning' })]
+    }
+    const head: LogInkCompareRef = { kind: 'branch', ref: selected, label: selected }
+    if (!base) {
+      return [action({ type: 'setStatus', value: 'Detached HEAD — nothing to compare against. c checks out the branch.', kind: 'warning' })]
+    }
+    if (head.ref === base) {
+      return [action({ type: 'setStatus', value: `${base} is the current branch. Move to another branch to compare, or press c to check one out.`, kind: 'warning' })]
+    }
+    return [
+      action({
+        type: 'navigateOpenDiffForCompare',
+        base: { kind: 'branch', ref: base, label: base },
+        head,
+      }),
+      action({ type: 'setStatus', value: `Comparing ${base} → ${head.label}` }),
+    ]
   }
 
   // `+` opens a create-branch / create-tag prompt depending on context.
@@ -3756,6 +3790,22 @@ export function getLogInkInputEvents(
   // `W` keeps its existing "remove worktree only" semantics.
   if (inputValue === 'D' && isWorktreeActionTarget(state) && context.worktreeListCount) {
     return [action({ type: 'setPendingConfirmation', value: 'remove-worktree-and-branch' })]
+  }
+
+  // `D` deletes the cursored item on every list view (branches already
+  // had it as the global delete-branch key). The old per-view letters
+  // (`T` tags, `X` stash, `x` remotes) still work. Scoped per target so
+  // `D` on tags / stash / remotes can't fall through to the global
+  // delete-branch and aim at a branch the user isn't looking at.
+  // An empty list swallows the key instead of falling through.
+  if (inputValue === 'D' && isTagActionTarget(state)) {
+    return context.tagCount ? [action({ type: 'setPendingConfirmation', value: 'delete-tag' })] : []
+  }
+  if (inputValue === 'D' && isStashActionTarget(state)) {
+    return context.stashCount ? [action({ type: 'setPendingConfirmation', value: 'drop-stash' })] : []
+  }
+  if (inputValue === 'D' && isRemotesActionTarget(state)) {
+    return context.remoteCount ? [action({ type: 'setPendingConfirmation', value: 'remote-remove' })] : []
   }
 
   // #783 — full PR action panel keys, scoped to the pull-request view.

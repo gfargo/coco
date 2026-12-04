@@ -707,6 +707,23 @@ describe('log Ink view model', () => {
     })
   })
 
+  describe('filter text when leaving a list view', () => {
+    function filteredBranches() {
+      let state = createLogInkState(rows)
+      state = applyLogInkAction(state, { type: 'pushView', value: 'branches' })
+      state = applyLogInkAction(state, { type: 'toggleFilterMode' })
+      state = applyLogInkAction(state, { type: 'appendFilter', value: 'feat' })
+      return state
+    }
+
+    it('popView out of a filtered list does not pre-narrow the view below', () => {
+      const state = applyLogInkAction(filteredBranches(), { type: 'popView' })
+      expect(state.activeView).toBe('history')
+      expect(state.filter).toBe('')
+      expect(state.filterMode).toBe(false)
+    })
+  })
+
   it('choice and confirmation prompts displace each other (#1342)', () => {
     const choice = {
       id: 'diverged-pull-recovery',

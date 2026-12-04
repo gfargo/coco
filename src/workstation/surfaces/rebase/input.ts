@@ -38,7 +38,7 @@ export function handleRebaseInput(
 
   // ── In-TUI interactive rebase surface (#1359) ───────────────────────
   // The plan claims its keys while the view is active: j/k cursor, J/K
-  // reorder, p/s/f/d/e retag, r reword (prompt), Enter executes (behind
+  // reorder, p/s/f/d/e retag, w reword (prompt; `r` stays refresh), Enter executes (behind
   // a y-confirm), Esc pops (which clears the plan). Placed before every
   // other single-letter handler so the rebase letters can't leak into
   // sort/fixup/diff-toggle semantics.
@@ -63,7 +63,7 @@ export function handleRebaseInput(
   if (inputValue === 'e') {
     return [action({ type: 'setRebaseAction', action: 'edit' })]
   }
-  if (inputValue === 'r') {
+  if (inputValue === 'w') {
     const row = state.rebasePlan.rows[state.rebasePlan.selectedIndex]
     return [action({
       type: 'openInputPrompt',
