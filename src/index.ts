@@ -557,7 +557,7 @@ export {
   cache,
   changelog,
   commit,
-  Config,
+  type Config,
   configCmd,
   doctor,
   hooks,

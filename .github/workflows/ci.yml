@@ -54,7 +54,8 @@ jobs:
         run: npm run build:info
 
       - name: Typecheck
-        run: npx tsc --noEmit -p tsconfig.json
+        # Covers the tests too: jest transpiles without type-checking.
+        run: npm run typecheck
 
       - name: Build
         run: npm run build

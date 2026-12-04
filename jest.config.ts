@@ -1,11 +1,17 @@
 export default {
-  preset: 'ts-jest',
   testEnvironment: 'node',
   // yargs 18 and its dependency tree ship as ESM only. Jest can't
   // `require()` ESM on Node 22, so those packages are compiled to CommonJS
   // by `src/test/transforms/esmToCjs.cjs`. Every other `node_modules`
   // package is still left untransformed.
+  //
+  // TypeScript goes through ts-jest with `tsconfig.test.json`, which sets
+  // `isolatedModules`, so ts-jest transpiles each file on its own instead of
+  // type-checking the whole program per suite. That halves a cold run. Types
+  // are still checked: `npm run typecheck` runs tsc over src and the tests,
+  // and CI runs it.
   transform: {
+    '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.test.json' }],
     '^.+\\.m?js$': '<rootDir>/src/test/transforms/esmToCjs.cjs',
   },
   transformIgnorePatterns: [
