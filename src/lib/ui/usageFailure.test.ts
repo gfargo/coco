@@ -1,4 +1,4 @@
-import { USAGE_EXIT_CODE, formatUsageFailure, usageCommand } from './usageFailure'
+import { USAGE_EXIT_CODE, UsageError, formatUsageFailure, rejectNaN, usageCommand } from './usageFailure'
 
 const KNOWN = ['commit', 'log', 'review']
 
@@ -31,5 +31,17 @@ describe('formatUsageFailure', () => {
 
   it('uses exit code 2', () => {
     expect(USAGE_EXIT_CODE).toBe(2)
+  })
+})
+
+describe('rejectNaN', () => {
+  it('passes numbers and absent values through', () => {
+    expect(rejectNaN('limit')(5)).toBe(5)
+    expect(rejectNaN('limit')(undefined)).toBeUndefined()
+  })
+
+  it('turns NaN (from `-n abc`) into a usage error naming the flag', () => {
+    expect(() => rejectNaN('limit')(Number.NaN)).toThrow(new UsageError('--limit needs a number'))
+    expect(() => rejectNaN('limit')([1, Number.NaN])).toThrow(UsageError)
   })
 })

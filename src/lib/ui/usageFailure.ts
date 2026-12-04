@@ -32,3 +32,26 @@ export function formatUsageFailure(
   const helpCommand = command ? `coco ${command} --help` : 'coco --help'
   return `coco: ${message.trim()}\nRun \`${helpCommand}\` for usage.`
 }
+
+/**
+ * yargs turns `--limit abc` into NaN, and commands then quietly fell back to
+ * their default (`coco log -n abc` showed 30 commits). Used as a `coerce`
+ * so the bad value becomes a usage error instead.
+ */
+/** Thrown from a yargs `coerce` or `check` to report a usage error (exit 2) rather than a crash. */
+export class UsageError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'UsageError'
+  }
+}
+
+export function rejectNaN(flag: string): (value: unknown) => unknown {
+  return (value) => {
+    const values = Array.isArray(value) ? value : [value]
+    if (values.some((item) => typeof item === 'number' && Number.isNaN(item))) {
+      throw new UsageError(`--${flag} needs a number`)
+    }
+    return value
+  }
+}
