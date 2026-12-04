@@ -72,7 +72,7 @@
     "lint": "eslint src bin e2e",
     "lint:fix": "eslint --fix src",
     "test": "npm run test:jest && npm run test:publish",
-    "test:publish": "npm run lint && npm run build && npm run test:cli && npm pack --dry-run",
+    "test:publish": "npm run lint && npm run build && npm run test:cli && npm pack --dry-run --ignore-scripts",
     "test:cli": "tsx bin/smokeCli.ts",
     "bench": "tsx bin/benchmark.ts",
     "bench:workstation": "tsx bin/benchmarkWorkstation.ts",

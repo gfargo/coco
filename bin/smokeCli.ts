@@ -414,7 +414,9 @@ async function main(): Promise<void> {
 
     const packOutput = runCheck({
       command: npmCommand(),
-      args: ['pack', '--pack-destination', tempRoot, '--silent'],
+      // --ignore-scripts: dist/ is already built (the checks above run it), and
+      // `prepare` would rebuild it for nothing.
+      args: ['pack', '--pack-destination', tempRoot, '--silent', '--ignore-scripts'],
       label: 'npm pack',
     })
     const tarball = packOutput.split('\n').find((line) => line.endsWith('.tgz'))
