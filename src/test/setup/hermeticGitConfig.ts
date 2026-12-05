@@ -4,34 +4,26 @@
  * Many suites create real repositories and commit in them. With a developer's
  * global config in play, `commit.gpgsign=true` makes every one of those commits
  * run gpg, and `release-it`'s `npm test` hook then times out on a busy laptop
- * while CI (which has no signing) stays green. Pointing git at a throwaway
- * global file with an identity and signing off makes the run behave the same
- * everywhere. Suites that exercise config or signing set their own
- * `GIT_CONFIG_*` and are unaffected.
+ * while CI (which has no signing) stays green.
+ *
+ * `useHermeticGitConfig` from git-scenarios points git at a throwaway global
+ * file (identity, signing off, `init.defaultBranch=main`), skips the system
+ * file and clears the variables that redirect git, such as `GIT_DIR` when the
+ * suite runs from a hook. It runs as jest's `globalSetup` so every worker and
+ * every process a test spawns inherits it; the library removes the temp file
+ * when the process exits. Suites that exercise config or signing set their
+ * own `GIT_CONFIG_*` and are unaffected. Set `COCO_TEST_USE_USER_GIT_CONFIG`
+ * to run against your own config instead.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { useHermeticGitConfig } from '@gfargo/git-scenarios'
 
-if (!process.env.COCO_TEST_USE_USER_GIT_CONFIG) {
-  const dir = mkdtempSync(join(tmpdir(), 'coco-jest-gitconfig-'))
-  const file = join(dir, 'gitconfig')
-  writeFileSync(
-    file,
-    [
-      '[user]',
-      '\tname = Coco Test',
-      '\temail = coco-test@example.com',
-      '[commit]',
-      '\tgpgsign = false',
-      '[tag]',
-      '\tgpgsign = false',
-      '\tforcesignannotated = false',
-      '[init]',
-      '\tdefaultBranch = main',
-      '',
-    ].join('\n')
-  )
-  process.env.GIT_CONFIG_GLOBAL = file
-  process.env.GIT_CONFIG_NOSYSTEM = '1'
+export default function globalSetup(): void {
+  if (process.env.COCO_TEST_USE_USER_GIT_CONFIG) return
+  useHermeticGitConfig({
+    config: {
+      'user.name': 'Coco Test',
+      'user.email': 'coco-test@example.com',
+      'tag.forceSignAnnotated': 'false',
+    },
+  })
 }
