@@ -2,11 +2,14 @@
  * #2159 — stash plumbing ("index on …", "untracked files on …") no longer
  * fills the TUI's history graph. Real repo, real `git stash`.
  */
-import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { simpleGit } from 'simple-git'
+import {
+  bulkCommits,
+  chain,
+  createTempGitRepo,
+  stashChanges,
+  writeFiles,
+  type TempGitRepo,
+} from '@gfargo/git-scenarios'
 import { computeGraphLayout } from '../workstation/chrome/graphLayout'
 import type { LogArgv } from '../commands/log/config'
 import { getCommitRows, getLogRows, getLogRowsAnchoredOn, hideStashHelperCommits, type GitLogRow } from './logData'
@@ -16,32 +19,28 @@ import { applyLogInkAction, createLogInkState } from '../workstation/runtime/ink
 jest.setTimeout(30_000)
 
 describe('stash helper commits in TUI history (#2159)', () => {
-  let dir: string
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
-  const write = (name: string, content: string) => writeFileSync(join(dir, name), content)
+  // Every test here only reads the repo, so it is built once.
+  let repo: TempGitRepo
   const argv = { interactive: true, all: true } as LogArgv
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-stash-helpers-'))
-    git('init', '-q', '-b', 'main')
-    git('config', 'user.email', 't@example.com')
-    git('config', 'user.name', 't')
-    write('a.txt', 'one\n')
-    git('add', '.')
-    git('commit', '-q', '-m', 'chore: initial')
-    write('a.txt', 'two\n')
-    git('commit', '-qam', 'chore: baseline')
-    write('a.txt', 'stash me\n')
-    git('stash', 'push', '-q', '-m', 'experiment-a')
-    write('a.txt', 'again\n')
-    write('new.txt', 'untracked\n')
-    git('stash', 'push', '-q', '-u', '-m', 'experiment-b')
+  beforeAll(async () => {
+    repo = await createTempGitRepo()
+    await chain(
+      bulkCommits([
+        { message: 'chore: initial', files: { 'a.txt': 'one\n' } },
+        { message: 'chore: baseline', files: { 'a.txt': 'two\n' } },
+      ]),
+      writeFiles({ 'a.txt': 'stash me\n' }),
+      stashChanges({ message: 'experiment-a' }),
+      writeFiles({ 'a.txt': 'again\n', 'new.txt': 'untracked\n' }),
+      stashChanges({ message: 'experiment-b', includeUntracked: true }),
+    )(repo)
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterAll(() => repo.cleanup())
 
   it('keeps the stash tips and real commits in state, drops the helpers', async () => {
-    const stashes = await getStashCommitHashes(simpleGit(dir))
-    const rows = await getLogRows(simpleGit(dir), argv, { extraRefs: stashes })
+    const stashes = await getStashCommitHashes(repo.git)
+    const rows = await getLogRows(repo.git, argv, { extraRefs: stashes })
     const state = createLogInkState(rows)
     const subjects = state.commits.map((commit) => commit.message)
 
@@ -58,8 +57,8 @@ describe('stash helper commits in TUI history (#2159)', () => {
   // after the first page. getLogRows returns git's rows; the paging offset
   // counts them; only the graph hides the plumbing.
   it('keeps paging counts on git\'s rows, not the hidden ones', async () => {
-    const stashes = await getStashCommitHashes(simpleGit(dir))
-    const rows = await getLogRows(simpleGit(dir), argv, { extraRefs: stashes })
+    const stashes = await getStashCommitHashes(repo.git)
+    const rows = await getLogRows(repo.git, argv, { extraRefs: stashes })
     const fetched = getCommitRows(rows).length
     expect(fetched).toBeGreaterThan(4)
     expect(createLogInkState(rows).mainHistoryCommitCount).toBe(fetched)
@@ -70,8 +69,8 @@ describe('stash helper commits in TUI history (#2159)', () => {
   })
 
   it('hides the helpers when cursor-sync merges a stash-anchored load', async () => {
-    const [tip] = await getStashCommitHashes(simpleGit(dir))
-    const anchored = await getLogRowsAnchoredOn(simpleGit(dir), argv, tip)
+    const [tip] = await getStashCommitHashes(repo.git)
+    const anchored = await getLogRowsAnchoredOn(repo.git, argv, tip)
     const state = applyLogInkAction(createLogInkState([]), { type: 'appendRows', rows: anchored })
     const subjects = state.commits.map((c) => c.message)
     expect(subjects[0]).toMatch(/^On main: experiment-b/)
@@ -79,7 +78,7 @@ describe('stash helper commits in TUI history (#2159)', () => {
   })
 
   it('leaves plain coco log output alone (no stash roots)', async () => {
-    const rows = await getLogRows(simpleGit(dir), { interactive: true } as LogArgv, {})
+    const rows = await getLogRows(repo.git, { interactive: true } as LogArgv, {})
     expect(getCommitRows(rows).map((c) => c.message)).toEqual(['chore: baseline', 'chore: initial'])
   })
 })

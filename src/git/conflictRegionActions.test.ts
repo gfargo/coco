@@ -1,8 +1,7 @@
-import { execFileSync } from 'child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
+import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { simpleGit, type SimpleGit } from 'simple-git'
+import type { SimpleGit } from 'simple-git'
 import {
   applyConflictResolution,
   getConflictFileRegions,
@@ -109,19 +108,19 @@ describe('parseConflictRegions', () => {
 })
 
 describe('apply/read against a real worktree file', () => {
+  // One repo for the block; tests only rewrite app.txt, which is reset to
+  // the conflicted content before each one.
+  let repo: TempGitRepo
   let dir: string
   let git: SimpleGit
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-conflict-'))
-    execFileSync('git', ['init'], { cwd: dir })
-    writeFileSync(join(dir, 'app.txt'), CONFLICT)
-    git = simpleGit(dir)
+  beforeAll(async () => {
+    repo = await createTempGitRepo()
+    dir = repo.path
+    git = repo.git
   })
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true })
-  })
+  beforeEach(() => writeFileSync(join(dir, 'app.txt'), CONFLICT))
+  afterAll(() => repo.cleanup())
 
   it('getConflictFileRegions reads and parses the worktree file', async () => {
     const result = await getConflictFileRegions(git, 'app.txt')

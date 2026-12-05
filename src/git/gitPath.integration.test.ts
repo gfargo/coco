@@ -1,3 +1,12 @@
+import {
+  addSubmodule,
+  bulkCommits,
+  chain,
+  createTempGitRepo,
+  stashChanges,
+  writeFiles,
+  type TempGitRepo,
+} from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
@@ -10,44 +19,50 @@ import { resolveGitPath, resolveRevParsePath } from './gitPath'
 // git ran in, but callers existsSync'd it against process.cwd(). In a
 // nested repo frame or a subdirectory those are different places.
 describe('git path resolution in nested repos (#2205)', () => {
-  let root: string
+  // Built once. Tests only drop operation-marker files into a git dir,
+  // which afterEach removes, plus a nested directory and a linked worktree
+  // that no other test looks at.
+  let repo: TempGitRepo
   let sup: string
   let sub: string
+  let subGitDir: string
+  let wtRoot: string
 
   const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
 
-  beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'coco-gitpath-')))
-    const dep = join(root, 'dep-origin')
-    mkdirSync(dep)
-    run(dep, 'init', '-q', '-b', 'main')
-    run(dep, 'config', 'user.email', 't@example.com')
-    run(dep, 'config', 'user.name', 't')
-    writeFileSync(join(dep, 'd.txt'), 'd\n')
-    run(dep, 'add', '.')
-    run(dep, 'commit', '-q', '-m', 'dep')
-
-    sup = join(root, 'super')
-    mkdirSync(sup)
-    run(sup, 'init', '-q', '-b', 'main')
-    run(sup, 'config', 'user.email', 't@example.com')
-    run(sup, 'config', 'user.name', 't')
-    writeFileSync(join(sup, 's.txt'), 's\n')
-    run(sup, 'add', '.')
-    run(sup, 'commit', '-q', '-m', 'super')
-    run(sup, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', dep, 'libs/dep')
+  beforeAll(async () => {
+    repo = await createTempGitRepo()
+    // The tests compare paths git prints, which are canonical (/private/var
+    // on macOS), so use the canonical spelling of the temp dir too.
+    sup = realpathSync(repo.path)
+    await chain(
+      bulkCommits([{ message: 'super', files: { 's.txt': 's\n' } }]),
+      addSubmodule({
+        path: 'libs/dep',
+        setup: bulkCommits([{ message: 'dep', files: { 'd.txt': 'd\n' } }]),
+      }),
+    )(repo)
     sub = join(sup, 'libs', 'dep')
+    subGitDir = run(sub, 'rev-parse', '--absolute-git-dir').trim()
+    wtRoot = realpathSync(mkdtempSync(join(tmpdir(), 'coco-gitpath-wt-')))
   })
 
-  afterEach(() => rmSync(root, { recursive: true, force: true }))
+  afterEach(() => {
+    for (const gitDir of [subGitDir, join(sup, '.git')]) {
+      for (const marker of ['MERGE_HEAD', 'REVERT_HEAD']) rmSync(join(gitDir, marker), { force: true })
+    }
+  })
+
+  afterAll(async () => {
+    await repo.cleanup()
+    rmSync(wtRoot, { recursive: true, force: true })
+  })
 
   it('resolves a submodule frame\'s git path to ITS git dir, not the cwd repo\'s', async () => {
-    const subGitDir = run(sub, 'rev-parse', '--absolute-git-dir').trim()
     expect(await resolveGitPath(simpleGit(sub), 'MERGE_HEAD')).toBe(join(subGitDir, 'MERGE_HEAD'))
   })
 
   it('sees an in-progress merge recorded in the submodule\'s git dir', async () => {
-    const subGitDir = run(sub, 'rev-parse', '--absolute-git-dir').trim()
     writeFileSync(join(subGitDir, 'MERGE_HEAD'), 'abc123\n')
     await expect(getInProgressOperationType(simpleGit(sub))).resolves.toBe('merge')
   })
@@ -66,7 +81,7 @@ describe('git path resolution in nested repos (#2205)', () => {
   })
 
   it('resolves --git-common-dir to the main repo\'s git dir from a linked worktree', async () => {
-    const wt = join(root, 'wt')
+    const wt = join(wtRoot, 'wt')
     run(sup, 'worktree', 'add', '-q', '-b', 'feature', wt)
     const common = await resolveRevParsePath(simpleGit(wt), ['--git-common-dir'])
     expect(realpathSync(common)).toBe(realpathSync(join(sup, '.git')))
@@ -76,31 +91,28 @@ describe('git path resolution in nested repos (#2205)', () => {
 // #2205 — stash file lists with names git would otherwise C-quote or that
 // start/end with spaces.
 describe('getStashOverview file names (#2205)', () => {
-  let dir: string
-  const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
+  let repo: TempGitRepo
+  const names = ['café.txt', ' leading space.txt', 'trailing space .txt', 'tab\there.txt']
+  const filesWith = (content: string) => Object.fromEntries(names.map((name) => [name, content]))
 
-  beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'coco-stash-names-')))
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
+  beforeAll(async () => {
+    repo = await createTempGitRepo()
+    await chain(
+      bulkCommits([{ message: 'init', files: filesWith('v1\n') }]),
+      writeFiles(filesWith('v2\n')),
+      stashChanges({ message: 'wip' }),
+    )(repo)
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterAll(() => repo.cleanup())
 
   it('returns exact names for non-ASCII, quoted and space-padded files', async () => {
     const { getStashFiles, getStashOverview } = await import('./stashData')
-    const names = ['café.txt', ' leading space.txt', 'trailing space .txt', 'tab\there.txt']
-    for (const name of names) writeFileSync(join(dir, name), 'v1\n')
-    run('add', '.')
-    run('commit', '-q', '-m', 'init')
-    for (const name of names) writeFileSync(join(dir, name), 'v2\n')
-    run('stash', 'push', '-q', '-m', 'wip')
 
-    const overview = await getStashOverview(simpleGit(dir), { withFiles: true })
+    const overview = await getStashOverview(repo.git, { withFiles: true })
 
     expect(overview.stashes).toHaveLength(1)
     expect([...(overview.stashes[0].files ?? [])].sort()).toEqual([...names].sort())
     // The lazy loader the TUI uses reads the same exact names, by hash.
-    expect([...(await getStashFiles(simpleGit(dir), overview.stashes[0].hash))].sort()).toEqual([...names].sort())
+    expect([...(await getStashFiles(repo.git, overview.stashes[0].hash))].sort()).toEqual([...names].sort())
   })
 })
