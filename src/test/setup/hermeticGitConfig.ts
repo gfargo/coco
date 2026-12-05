@@ -15,11 +15,13 @@
  * own `GIT_CONFIG_*` and are unaffected. Set `COCO_TEST_USE_USER_GIT_CONFIG`
  * to run against your own config instead.
  */
-import { useHermeticGitConfig } from '@gfargo/git-scenarios'
+// Renamed on import: the `use` prefix trips react-hooks/rules-of-hooks, but
+// this is a plain function, not a React hook.
+import { useHermeticGitConfig as applyHermeticGitConfig } from '@gfargo/git-scenarios'
 
 export default function globalSetup(): void {
   if (process.env.COCO_TEST_USE_USER_GIT_CONFIG) return
-  useHermeticGitConfig({
+  applyHermeticGitConfig({
     config: {
       'user.name': 'Coco Test',
       'user.email': 'coco-test@example.com',
