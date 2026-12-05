@@ -19,7 +19,7 @@ describe('coco hooks <action> (#1591)', () => {
   beforeEach(async () => {
     originalCwd = process.cwd()
     repo = await createTempGitRepo()
-    repoDir = fs.realpathSync(repo.path)
+    repoDir = repo.path
     process.chdir(repoDir)
     logger = {
       log: jest.fn(),

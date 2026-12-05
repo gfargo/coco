@@ -13,7 +13,7 @@ describe('manageHooks (#1591)', () => {
   beforeEach(async () => {
     originalCwd = process.cwd()
     repo = await createTempGitRepo()
-    repoDir = fs.realpathSync(repo.path)
+    repoDir = repo.path
     git = simpleGit(repoDir)
     // `resolveHooksDir` resolves `git rev-parse --git-path hooks`'s output
     // against `process.cwd()` — the same invariant `applyRepoFlag` maintains

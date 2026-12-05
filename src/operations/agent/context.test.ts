@@ -3,10 +3,14 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { addCommit, bulkCommits } from '@gfargo/git-scenarios'
+import {
+    bulkCommits,
+    createTempGitRepo,
+    hermeticSimpleGitOptions,
+    openRepo,
+    withBareRemote,
+} from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
-
-import { atRepoPath, createAgentRepoAt } from '../../test/builders/agentRepos'
 
 import {
     buildResolvedRepoConfig,
@@ -39,10 +43,12 @@ describe('agent repository context', () => {
     execFileSync('git', ['config', `filter.${filterName}.clean`, command], { cwd: directory })
   }
 
-  // addCommit (not bulkCommits) keeps the initial objects loose, which the
-  // object-corruption tests below rely on.
-  function initializeRepo(directory: string): Promise<string> {
-    return createAgentRepoAt(directory, addCommit({ message: 'initial', files: { 'tracked.txt': 'initial\n' } }))
+  // `loose: true` keeps the initial objects as loose files, which the
+  // object-corruption tests below delete.
+  async function initializeRepo(directory: string): Promise<string> {
+    const repo = await createTempGitRepo({ dir: directory })
+    await bulkCommits([{ message: 'initial', files: { 'tracked.txt': 'initial\n' } }], { loose: true })(repo)
+    return repo.path
   }
 
   beforeEach(async () => {
@@ -353,23 +359,17 @@ describe('agent repository context', () => {
   })
 
   it('reports ahead/behind counts against a real diverged upstream', async () => {
-    const bareRemote = path.join(tempRoot, 'origin.git')
-    await simpleGit(tempRoot).raw(['init', '--bare', bareRemote])
+    await withBareRemote()(await openRepo(repoRoot))
 
     const git = simpleGit(repoRoot)
     const branchName = (await git.raw(['symbolic-ref', '--short', 'HEAD'])).trim()
-    await git.raw(['remote', 'add', 'origin', bareRemote])
-    await git.raw(['push', '-u', 'origin', branchName])
+    const bareRemote = (await git.remote(['get-url', 'origin']) || '').trim()
 
     const cloneDir = path.join(tempRoot, 'clone')
-    // Check out the pushed branch by name. simple-git drops GIT_CONFIG_GLOBAL,
-    // so the bare remote's HEAD follows git's own default (master on CI), not
-    // the hermetic init.defaultBranch, and a plain clone lands on that unborn
-    // branch instead of the one the repo pushed.
-    await simpleGit(tempRoot).clone(bareRemote, cloneDir, ['--branch', branchName])
-    const cloneGit = simpleGit(cloneDir)
-    await cloneGit.addConfig('user.name', 'Agent Test')
-    await cloneGit.addConfig('user.email', 'agent@example.test')
+    // withBareRemote points the bare repo's HEAD at the pushed branch; naming
+    // the branch as well keeps the clone off any unborn default branch.
+    await simpleGit(hermeticSimpleGitOptions(tempRoot)).clone(bareRemote, cloneDir, ['--branch', branchName])
+    const cloneGit = simpleGit(hermeticSimpleGitOptions(cloneDir))
     fs.writeFileSync(path.join(cloneDir, 'tracked.txt'), 'remote change\n')
     await cloneGit.add('tracked.txt')
     await cloneGit.commit('remote commit')
@@ -392,13 +392,10 @@ describe('agent repository context', () => {
   })
 
   it('labels a genuine git failure while computing counts distinctly from no-upstream', async () => {
-    const bareRemote = path.join(tempRoot, 'origin-corrupt.git')
-    await simpleGit(tempRoot).raw(['init', '--bare', bareRemote])
+    await withBareRemote()(await openRepo(repoRoot))
 
     const git = simpleGit(repoRoot)
     const branchName = (await git.raw(['symbolic-ref', '--short', 'HEAD'])).trim()
-    await git.raw(['remote', 'add', 'origin', bareRemote])
-    await git.raw(['push', '-u', 'origin', branchName])
 
     // Resolve @{u}'s ref without needing the object it points to, then delete that
     // object from the store so rev-list fails while @{u} itself still resolves.
@@ -419,7 +416,7 @@ describe('agent repository context', () => {
     await bulkCommits(Array.from({ length: 25 }, (_, index) => ({
       message: `commit ${index}`,
       files: { 'tracked.txt': `content ${index}\n` },
-    })))(atRepoPath(repoRoot))
+    })))(await openRepo(repoRoot))
     const context = await createAgentOperationContext({ repoRoot })
 
     const log = await getRecentLog(context, 100)
@@ -468,7 +465,7 @@ describe('agent repository context', () => {
   })
 
   it('returns an empty tree for a freshly-initialized repo with an unborn HEAD', async () => {
-    const freshRoot = await createAgentRepoAt(path.join(tempRoot, 'fresh'))
+    const freshRoot = (await createTempGitRepo({ dir: path.join(tempRoot, 'fresh') })).path
     fs.writeFileSync(path.join(freshRoot, 'untracked.txt'), 'content\n')
     const context = await createAgentOperationContext({ repoRoot: freshRoot })
 

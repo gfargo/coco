@@ -1,3 +1,4 @@
+import { createBareRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
@@ -67,7 +68,7 @@ describe('probeWorkTree against real repos (#2205)', () => {
   })
 
   it('rejects a bare repo', async () => {
-    execFileSync('git', ['init', '-q', '--bare'], { cwd: dir })
+    await createBareRepo({ dir })
     await expect(probeWorkTree(simpleGit(dir))).resolves.toMatchObject({ ok: false, reason: 'bare' })
   })
 
