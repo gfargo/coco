@@ -1,6 +1,6 @@
 import { chain, createTempGitRepo, stageFiles, writeFiles, type TempGitRepo } from '@gfargo/git-scenarios'
 import * as childProcess from 'child_process'
-import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'fs'
+import { chmodSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { simpleGit, SimpleGit } from 'simple-git'
 import {
@@ -125,7 +125,7 @@ echo "-----END PGP SIGNATURE-----"
 
   beforeEach(async () => {
     repo = await createTempGitRepo()
-    dir = realpathSync(repo.path)
+    dir = repo.path
     gpgLog = join(dir, 'gpg.log')
     await chain(writeFiles({ 'a.txt': 'one\n' }), stageFiles('a.txt'))(repo)
     // Signing on deliberately, overriding the fixture's commit.gpgsign=false.

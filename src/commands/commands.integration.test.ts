@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs'
 import { Arguments } from 'yargs'
 import { loadSummarizationChain } from '@langchain/classic/chains'
 import { handler as changelogHandler } from './changelog/handler'
@@ -1036,12 +1035,10 @@ describe('command integration with temp git repos', () => {
       } as Arguments<ChangelogOptions>, createLogger())
 
       expect(cwdAtLoadConfig.length).toBeGreaterThan(0)
-      // realpathSync, not raw string equality: macOS resolves tmpdir's
-      // /var symlink to /private/var when process.cwd() reads it back,
-      // even though targetRepo.path (from mkdtemp) is the unresolved form.
-      const expectedCwd = realpathSync(targetRepo.path)
+      // targetRepo.path is canonical (/private/var on macOS), the same
+      // spelling process.cwd() reports after the handler chdirs into it.
       for (const cwd of cwdAtLoadConfig) {
-        expect(realpathSync(cwd)).toBe(expectedCwd)
+        expect(cwd).toBe(targetRepo.path)
       }
     } finally {
       // The handler chdir'd into targetRepo.path (#1626) and never chdirs

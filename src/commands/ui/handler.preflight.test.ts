@@ -1,3 +1,4 @@
+import { createBareRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
@@ -42,7 +43,7 @@ describe('startCocoUi preflight (#2205)', () => {
   })
 
   it('refuses a bare repository before mounting the TUI', async () => {
-    execFileSync('git', ['init', '-q', '--bare'], { cwd: dir })
+    await createBareRepo({ dir })
 
     const error = await startCocoUi(argvFor(dir)).catch((e) => e)
 

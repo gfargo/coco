@@ -1,8 +1,4 @@
-import { addRemote, createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
-import { execFileSync } from 'child_process'
-import { mkdtempSync, realpathSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
+import { addRemote, chain, createBareRepo, createTempGitRepo, setConfig, type TempGitRepo } from '@gfargo/git-scenarios'
 import { createCancellableGit } from './cancellableGit'
 
 // #2199 — Esc must be able to abandon a network git op that never returns.
@@ -12,23 +8,21 @@ import { createCancellableGit } from './cancellableGit'
 describe('createCancellableGit (#2199)', () => {
   let repo: TempGitRepo
   let dir: string
-  let remote: string
-  const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
+  let remote: TempGitRepo
 
   beforeEach(async () => {
     repo = await createTempGitRepo()
-    dir = realpathSync(repo.path)
-    // The remote is bare; git-scenarios has no bare-repo factory, so it stays raw.
-    remote = realpathSync(mkdtempSync(join(tmpdir(), 'coco-cancel-remote-')))
-    run(remote, 'init', '-q', '--bare')
-    await addRemote('origin', remote)(repo)
-    // Raw git: simple-git (which `setConfig` runs through) refuses to set
-    // remote.*.uploadpack without allowUnsafePack.
-    run(dir, 'config', 'remote.origin.uploadpack', 'sleep 5 #')
+    dir = repo.path
+    remote = await createBareRepo()
+    await chain(
+      addRemote('origin', remote.path),
+      // `unsafe`: simple-git refuses remote.*.uploadpack otherwise.
+      setConfig('remote.origin.uploadpack', 'sleep 5 #', { unsafe: true }),
+    )(repo)
   })
   afterEach(async () => {
     await repo.cleanup()
-    rmSync(remote, { recursive: true, force: true })
+    await remote.cleanup()
   })
 
   it('kills a hung fetch promptly when cancelled', async () => {

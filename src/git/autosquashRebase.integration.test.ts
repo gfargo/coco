@@ -1,4 +1,4 @@
-import { bulkCommits, createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
+import { bulkCommits, chain, createTempGitRepo, setConfig, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
@@ -53,8 +53,10 @@ describe('autosquashRebase against a real repo', () => {
     run('add', '.')
     run('commit', '-q', '--fixup', target)
     // An editor that always fails would break the rebase if it were ever launched.
-    run('config', 'core.editor', 'false')
-    run('config', 'sequence.editor', 'false')
+    await chain(
+      setConfig('core.editor', 'false', { unsafe: true }),
+      setConfig('sequence.editor', 'false', { unsafe: true }),
+    )(repo)
     const saved = { GIT_EDITOR: process.env.GIT_EDITOR, GIT_SEQUENCE_EDITOR: process.env.GIT_SEQUENCE_EDITOR }
     process.env.GIT_EDITOR = 'false'
     process.env.GIT_SEQUENCE_EDITOR = 'false'
@@ -75,7 +77,7 @@ describe('autosquashRebase against a real repo', () => {
     write('b.txt', 'extra\n')
     run('add', '.')
     run('commit', '-q', '--squash', target, '-m', 'extra note')
-    run('config', 'core.editor', 'false')
+    await setConfig('core.editor', 'false', { unsafe: true })(repo)
 
     const result = await autosquashRebase(repo.git, commitRef(target))
 

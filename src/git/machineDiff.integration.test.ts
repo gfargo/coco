@@ -3,6 +3,7 @@ import {
   chain,
   createBranch,
   createTempGitRepo,
+  setConfig,
   writeFiles,
   type TempGitRepo,
 } from '@gfargo/git-scenarios'
@@ -39,10 +40,9 @@ describe.each(HOSTILE_CONFIGS)('machine-parsed diffs under %s (#2200)', (_label,
       bulkCommits([{ message: 'init', files: { 'app.txt': 'one\ntwo\nthree\n' } }]),
       createBranch('base'),
       writeFiles({ 'app.txt': 'one\nTWO\nthree\n' }),
+      // `unsafe`: simple-git refuses diff.external otherwise.
+      setConfig(key, value, { unsafe: true }),
     )(repo)
-    // Raw git: git-scenarios' setConfig goes through simple-git, which
-    // refuses to set diff.external.
-    run('config', key, value)
   })
 
   afterEach(() => repo.cleanup())

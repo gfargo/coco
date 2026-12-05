@@ -32,9 +32,8 @@ describe('git path resolution in nested repos (#2205)', () => {
 
   beforeAll(async () => {
     repo = await createTempGitRepo()
-    // The tests compare paths git prints, which are canonical (/private/var
-    // on macOS), so use the canonical spelling of the temp dir too.
-    sup = realpathSync(repo.path)
+    // repo.path is canonical (/private/var on macOS), matching the paths git prints.
+    sup = repo.path
     await chain(
       bulkCommits([{ message: 'super', files: { 's.txt': 's\n' } }]),
       addSubmodule({

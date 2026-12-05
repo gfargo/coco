@@ -9,10 +9,8 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { addCommit, bulkCommits, withAuthor } from '@gfargo/git-scenarios'
+import { addCommit, bulkCommits, createTempGitRepo, openRepo, withAuthor } from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
-
-import { atRepoPath, createAgentRepoAt } from '../../test/builders/agentRepos'
 
 import {
   createAgentOperationContext,
@@ -31,11 +29,13 @@ describe('repo-context readers', () => {
   let tempRoot: string
   let repoRoot: string
 
-  function initializeRepo(directory: string): Promise<string> {
-    return createAgentRepoAt(directory, withAuthor(
+  async function initializeRepo(directory: string): Promise<string> {
+    const repo = await createTempGitRepo({ dir: directory })
+    await withAuthor(
       { name: 'Repo Context Test', email: 'repo-context@example.test' },
       addCommit({ message: 'feat: initial commit', files: { 'README.md': '# Test\n' } }),
-    ))
+    )(repo)
+    return repo.path
   }
 
   beforeEach(async () => {
@@ -193,7 +193,7 @@ describe('repo-context readers', () => {
       await bulkCommits(Array.from({ length: 5 }, (_, index) => ({
         message: `feat: commit ${index + 1}`,
         files: { [`file${index + 1}.txt`]: `content ${index + 1}\n` },
-      })))(atRepoPath(repoRoot))
+      })))(await openRepo(repoRoot))
 
       const context = await createAgentOperationContext({ repoRoot })
       const history = await readRepoHistoryContext(context, 3)
@@ -203,7 +203,7 @@ describe('repo-context readers', () => {
     })
 
     it('returns empty history for a repo with no commits', async () => {
-      const emptyRoot = await createAgentRepoAt(path.join(tempRoot, 'empty-repo'))
+      const emptyRoot = (await createTempGitRepo({ dir: path.join(tempRoot, 'empty-repo') })).path
 
       const context = await createAgentOperationContext({ repoRoot: emptyRoot })
       const history = await readRepoHistoryContext(context)
@@ -470,7 +470,7 @@ describe('repo-context readers', () => {
       await bulkCommits(Array.from({ length: 10 }, (_, index) => ({
         message: `chore: commit ${index + 1}`,
         files: { [`f${index + 1}.txt`]: `${index + 1}\n` },
-      })))(atRepoPath(repoRoot))
+      })))(await openRepo(repoRoot))
 
       const context = await createAgentOperationContext({ repoRoot })
       const input = RepoContextRequestSchema.parse({ include: ['history'], historyLimit: 5 })

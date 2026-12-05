@@ -1,4 +1,4 @@
-import { bulkCommits, createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
+import { bulkCommits, createTempGitRepo, withBareRemote, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
@@ -431,20 +431,13 @@ describe('getRepoSummary against a real repo (#2210)', () => {
   })
 
   it('computes ahead/behind against the checked-out branch\'s own upstream', async () => {
-    const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'coco-ws-remote-'))
-    try {
-      // A real bare remote and push: the upstream has to exist for
-      // ahead/behind to be computed against it.
-      execFileSync('git', ['init', '-q', '--bare'], { cwd: remote })
-      run('remote', 'add', 'origin', remote)
-      run('push', '-q', '-u', 'origin', 'main')
-      await bulkCommits([{ message: 'local only', files: { 'b.txt': 'b\n' } }])(repo)
-      run('branch', 'aaa-sibling') // no upstream; must not hide main's divergence
-      const summary = await getRepoSummary(dir)
-      expect(summary).toMatchObject({ branch: 'main', ahead: 1, behind: 0 })
-    } finally {
-      fs.rmSync(remote, { recursive: true, force: true })
-    }
+    // A real bare remote and push: the upstream has to exist for
+    // ahead/behind to be computed against it.
+    await withBareRemote()(repo)
+    await bulkCommits([{ message: 'local only', files: { 'b.txt': 'b\n' } }])(repo)
+    run('branch', 'aaa-sibling') // no upstream; must not hide main's divergence
+    const summary = await getRepoSummary(dir)
+    expect(summary).toMatchObject({ branch: 'main', ahead: 1, behind: 0 })
   })
 })
 
