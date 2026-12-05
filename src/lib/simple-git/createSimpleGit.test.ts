@@ -1,24 +1,21 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
 import { createCancellableGit } from './cancellableGit'
 import { createSimpleGit } from './createSimpleGit'
 import { createHeadlessGit } from './headlessGit'
 
 describe('createSimpleGit', () => {
+  let repo: TempGitRepo
   let repoDir: string
   const originalAuthorName = process.env.GIT_AUTHOR_NAME
   const originalAuthorEmail = process.env.GIT_AUTHOR_EMAIL
 
   beforeAll(async () => {
-    repoDir = mkdtempSync(join(tmpdir(), 'coco-create-simple-git-'))
-    await simpleGit(repoDir).init()
+    repo = await createTempGitRepo()
+    repoDir = repo.path
   })
 
-  afterAll(() => {
-    rmSync(repoDir, { recursive: true, force: true })
-  })
+  afterAll(() => repo.cleanup())
 
   beforeEach(() => {
     process.env.GIT_AUTHOR_NAME = 'Ambient Probe'

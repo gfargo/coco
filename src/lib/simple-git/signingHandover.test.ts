@@ -1,6 +1,6 @@
+import { chain, createTempGitRepo, stageFiles, writeFiles, type TempGitRepo } from '@gfargo/git-scenarios'
 import * as childProcess from 'child_process'
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { chmodSync, readFileSync, realpathSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { simpleGit, SimpleGit } from 'simple-git'
 import {
@@ -88,6 +88,7 @@ describe('without a registered terminal handoff', () => {
 // calls it as `gpg --status-fd=2 -bsau <key>` and accepts a status line on
 // stderr plus a signature on stdout. It records the GPG_TTY it was given.
 describe('a signed commit with the terminal handed over (#2199)', () => {
+  let repo: TempGitRepo
   let dir: string
   let gpgLog: string
   let git: SimpleGit
@@ -122,15 +123,13 @@ echo "-----END PGP SIGNATURE-----"
   let restoreTty: () => void
   let handoffCalls: number
 
-  beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'coco-signing-')))
+  beforeEach(async () => {
+    repo = await createTempGitRepo()
+    dir = realpathSync(repo.path)
     gpgLog = join(dir, 'gpg.log')
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
+    await chain(writeFiles({ 'a.txt': 'one\n' }), stageFiles('a.txt'))(repo)
+    // Signing on deliberately, overriding the fixture's commit.gpgsign=false.
     run('config', 'commit.gpgsign', 'true')
-    writeFileSync(join(dir, 'a.txt'), 'one\n')
-    run('add', 'a.txt')
     git = simpleGit(dir)
     restoreTty = stubTty(true)
     handoffCalls = 0
@@ -146,13 +145,13 @@ echo "-----END PGP SIGNATURE-----"
         : (actualSpawnSync as (...a: unknown[]) => unknown)(cmd, args, options)) as never)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     spawnSyncMock.mockReset()
     registerTerminalHandoff(undefined)
     restoreTty()
     if (originalGpgTty === undefined) delete process.env.GPG_TTY
     else process.env.GPG_TTY = originalGpgTty
-    rmSync(dir, { recursive: true, force: true })
+    await repo.cleanup()
   })
 
   it('commits through the handover with the terminal named for gpg', async () => {

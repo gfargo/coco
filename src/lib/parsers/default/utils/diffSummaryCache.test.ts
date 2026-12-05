@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { createTempGitRepo } from '@gfargo/git-scenarios'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -385,9 +385,9 @@ describe('diffSummaryCache (#845, PR 5)', () => {
   })
 
   describe('resolveDiffSummaryCacheRepoPath (#1463)', () => {
-    it('resolves a subdirectory to the same toplevel as the repo root', () => {
-      const repoRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'coco-diff-repo-')))
-      execFileSync('git', ['init', '-q'], { cwd: repoRoot })
+    it('resolves a subdirectory to the same toplevel as the repo root', async () => {
+      const repo = await createTempGitRepo()
+      const repoRoot = fs.realpathSync.native(repo.path)
       const subDir = path.join(repoRoot, 'nested', 'dir')
       fs.mkdirSync(subDir, { recursive: true })
 
@@ -395,7 +395,7 @@ describe('diffSummaryCache (#845, PR 5)', () => {
         expect(resolveDiffSummaryCacheRepoPath(repoRoot)).toBe(repoRoot)
         expect(resolveDiffSummaryCacheRepoPath(subDir)).toBe(repoRoot)
       } finally {
-        fs.rmSync(repoRoot, { recursive: true, force: true })
+        await repo.cleanup()
       }
     })
 
