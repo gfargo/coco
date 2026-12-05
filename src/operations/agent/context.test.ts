@@ -362,7 +362,11 @@ describe('agent repository context', () => {
     await git.raw(['push', '-u', 'origin', branchName])
 
     const cloneDir = path.join(tempRoot, 'clone')
-    await simpleGit(tempRoot).clone(bareRemote, cloneDir)
+    // Check out the pushed branch by name. simple-git drops GIT_CONFIG_GLOBAL,
+    // so the bare remote's HEAD follows git's own default (master on CI), not
+    // the hermetic init.defaultBranch, and a plain clone lands on that unborn
+    // branch instead of the one the repo pushed.
+    await simpleGit(tempRoot).clone(bareRemote, cloneDir, ['--branch', branchName])
     const cloneGit = simpleGit(cloneDir)
     await cloneGit.addConfig('user.name', 'Agent Test')
     await cloneGit.addConfig('user.email', 'agent@example.test')
