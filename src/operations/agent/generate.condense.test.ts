@@ -13,9 +13,11 @@
  */
 
 import * as fs from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
+import { addCommit, type TempGitRepo } from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
+
+import { createAgentRepo } from '../../test/builders/agentRepos'
 
 import type { AgentOperationContext } from './context'
 import { createAgentOperationContext } from './context'
@@ -333,25 +335,15 @@ describe('runCondenseDiff', () => {
   })
 
   describe('with a `repository` scope source', () => {
-    let tempRoot: string
+    let repo: TempGitRepo
     let repoRoot: string
 
     beforeEach(async () => {
-      tempRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'coco-condense-diff-')))
-      repoRoot = path.join(tempRoot, 'repo')
-      fs.mkdirSync(repoRoot, { recursive: true })
-      const git = simpleGit(repoRoot)
-      await git.init()
-      await git.addConfig('user.name', 'Agent Test')
-      await git.addConfig('user.email', 'agent@example.test')
-      fs.writeFileSync(path.join(repoRoot, 'main.py'), 'def hello():\n    pass\n')
-      await git.add('main.py')
-      await git.commit('initial')
+      repo = await createAgentRepo(addCommit({ message: 'initial', files: { 'main.py': 'def hello():\n    pass\n' } }))
+      repoRoot = repo.path
     })
 
-    afterEach(() => {
-      fs.rmSync(tempRoot, { recursive: true, force: true })
-    })
+    afterEach(() => repo.cleanup())
 
     it('condenses a real staged diff resolved via `resolveChangeSource`', async () => {
       fs.writeFileSync(path.join(repoRoot, 'main.py'), 'def hello(name: str):\n    pass\n')

@@ -3,7 +3,10 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { addCommit, bulkCommits } from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
+
+import { atRepoPath, createAgentRepoAt } from '../../test/builders/agentRepos'
 
 import {
     buildResolvedRepoConfig,
@@ -36,16 +39,10 @@ describe('agent repository context', () => {
     execFileSync('git', ['config', `filter.${filterName}.clean`, command], { cwd: directory })
   }
 
-  async function initializeRepo(directory: string): Promise<string> {
-    fs.mkdirSync(directory, { recursive: true })
-    const git = simpleGit(directory)
-    await git.init()
-    await git.addConfig('user.name', 'Agent Test')
-    await git.addConfig('user.email', 'agent@example.test')
-    fs.writeFileSync(path.join(directory, 'tracked.txt'), 'initial\n')
-    await git.add('tracked.txt')
-    await git.commit('initial')
-    return fs.realpathSync(directory)
+  // addCommit (not bulkCommits) keeps the initial objects loose, which the
+  // object-corruption tests below rely on.
+  function initializeRepo(directory: string): Promise<string> {
+    return createAgentRepoAt(directory, addCommit({ message: 'initial', files: { 'tracked.txt': 'initial\n' } }))
   }
 
   beforeEach(async () => {
@@ -365,7 +362,11 @@ describe('agent repository context', () => {
     await git.raw(['push', '-u', 'origin', branchName])
 
     const cloneDir = path.join(tempRoot, 'clone')
-    await simpleGit(tempRoot).clone(bareRemote, cloneDir)
+    // Check out the pushed branch by name. simple-git drops GIT_CONFIG_GLOBAL,
+    // so the bare remote's HEAD follows git's own default (master on CI), not
+    // the hermetic init.defaultBranch, and a plain clone lands on that unborn
+    // branch instead of the one the repo pushed.
+    await simpleGit(tempRoot).clone(bareRemote, cloneDir, ['--branch', branchName])
     const cloneGit = simpleGit(cloneDir)
     await cloneGit.addConfig('user.name', 'Agent Test')
     await cloneGit.addConfig('user.email', 'agent@example.test')
@@ -415,12 +416,10 @@ describe('agent repository context', () => {
   })
 
   it('bounds the recent log to the maximum allowed entries', async () => {
-    const git = simpleGit(repoRoot)
-    for (let index = 0; index < 25; index += 1) {
-      fs.writeFileSync(path.join(repoRoot, 'tracked.txt'), `content ${index}\n`)
-      await git.add('tracked.txt')
-      await git.commit(`commit ${index}`)
-    }
+    await bulkCommits(Array.from({ length: 25 }, (_, index) => ({
+      message: `commit ${index}`,
+      files: { 'tracked.txt': `content ${index}\n` },
+    })))(atRepoPath(repoRoot))
     const context = await createAgentOperationContext({ repoRoot })
 
     const log = await getRecentLog(context, 100)
@@ -469,14 +468,9 @@ describe('agent repository context', () => {
   })
 
   it('returns an empty tree for a freshly-initialized repo with an unborn HEAD', async () => {
-    const freshRoot = path.join(tempRoot, 'fresh')
-    fs.mkdirSync(freshRoot, { recursive: true })
-    const git = simpleGit(freshRoot)
-    await git.init()
-    await git.addConfig('user.name', 'Agent Test')
-    await git.addConfig('user.email', 'agent@example.test')
+    const freshRoot = await createAgentRepoAt(path.join(tempRoot, 'fresh'))
     fs.writeFileSync(path.join(freshRoot, 'untracked.txt'), 'content\n')
-    const context = await createAgentOperationContext({ repoRoot: fs.realpathSync(freshRoot) })
+    const context = await createAgentOperationContext({ repoRoot: freshRoot })
 
     const tree = await getRepoTree(context)
 

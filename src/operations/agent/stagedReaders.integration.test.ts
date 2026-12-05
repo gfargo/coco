@@ -3,30 +3,29 @@
  * runner instead of the CLI's simple-git path.
  */
 import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { writeFileSync } from 'fs'
 import { join } from 'path'
+import { addCommit, type TempGitRepo } from '@gfargo/git-scenarios'
+
+import { createAgentRepo } from '../../test/builders/agentRepos'
 import { createAgentOperationContext, readStagedFileChanges, readStagedFileDiff } from './context'
 
 jest.setTimeout(30_000)
 
 describe('staged readers', () => {
+  let repo: TempGitRepo
   let dir: string
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
   const write = (name: string, content: string) => writeFileSync(join(dir, name), content)
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-staged-'))
-    git('init', '-q', '-b', 'main')
-    git('config', 'user.email', 't@example.com')
-    git('config', 'user.name', 't')
-    write('keep.txt', 'one\ntwo\nthree\n')
-    write('gone.txt', 'bye\n')
-    write('old name.txt', 'a\nb\nc\nd\ne\n')
-    git('add', '.')
-    git('commit', '-q', '-m', 'init')
+  beforeEach(async () => {
+    repo = await createAgentRepo(addCommit({
+      message: 'init',
+      files: { 'keep.txt': 'one\ntwo\nthree\n', 'gone.txt': 'bye\n', 'old name.txt': 'a\nb\nc\nd\ne\n' },
+    }))
+    dir = repo.path
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => repo.cleanup())
 
   it('lists staged files with status, including renames and spaces', async () => {
     write('keep.txt', 'one\nTWO\nthree\n')

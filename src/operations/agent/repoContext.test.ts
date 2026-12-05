@@ -9,7 +9,10 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { addCommit, bulkCommits, withAuthor } from '@gfargo/git-scenarios'
 import { simpleGit } from 'simple-git'
+
+import { atRepoPath, createAgentRepoAt } from '../../test/builders/agentRepos'
 
 import {
   createAgentOperationContext,
@@ -28,16 +31,11 @@ describe('repo-context readers', () => {
   let tempRoot: string
   let repoRoot: string
 
-  async function initializeRepo(directory: string): Promise<string> {
-    fs.mkdirSync(directory, { recursive: true })
-    const git = simpleGit(directory)
-    await git.init()
-    await git.addConfig('user.name', 'Repo Context Test')
-    await git.addConfig('user.email', 'repo-context@example.test')
-    fs.writeFileSync(path.join(directory, 'README.md'), '# Test\n')
-    await git.add('README.md')
-    await git.commit('feat: initial commit')
-    return fs.realpathSync(directory)
+  function initializeRepo(directory: string): Promise<string> {
+    return createAgentRepoAt(directory, withAuthor(
+      { name: 'Repo Context Test', email: 'repo-context@example.test' },
+      addCommit({ message: 'feat: initial commit', files: { 'README.md': '# Test\n' } }),
+    ))
   }
 
   beforeEach(async () => {
@@ -191,13 +189,11 @@ describe('repo-context readers', () => {
     })
 
     it('truncates history at the requested limit and sets truncated=true', async () => {
-      const git = simpleGit(repoRoot)
       // Create 5 more commits
-      for (let i = 1; i <= 5; i++) {
-        fs.writeFileSync(path.join(repoRoot, `file${i}.txt`), `content ${i}\n`)
-        await git.add(`file${i}.txt`)
-        await git.commit(`feat: commit ${i}`)
-      }
+      await bulkCommits(Array.from({ length: 5 }, (_, index) => ({
+        message: `feat: commit ${index + 1}`,
+        files: { [`file${index + 1}.txt`]: `content ${index + 1}\n` },
+      })))(atRepoPath(repoRoot))
 
       const context = await createAgentOperationContext({ repoRoot })
       const history = await readRepoHistoryContext(context, 3)
@@ -207,12 +203,7 @@ describe('repo-context readers', () => {
     })
 
     it('returns empty history for a repo with no commits', async () => {
-      const emptyDir = path.join(tempRoot, 'empty-repo')
-      fs.mkdirSync(emptyDir)
-      execFileSync('git', ['init'], { cwd: emptyDir })
-      execFileSync('git', ['config', 'user.name', 'Test'], { cwd: emptyDir })
-      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: emptyDir })
-      const emptyRoot = fs.realpathSync(emptyDir)
+      const emptyRoot = await createAgentRepoAt(path.join(tempRoot, 'empty-repo'))
 
       const context = await createAgentOperationContext({ repoRoot: emptyRoot })
       const history = await readRepoHistoryContext(context)
@@ -476,12 +467,10 @@ describe('repo-context readers', () => {
     })
 
     it('respects the historyLimit parameter', async () => {
-      const git = simpleGit(repoRoot)
-      for (let i = 1; i <= 10; i++) {
-        fs.writeFileSync(path.join(repoRoot, `f${i}.txt`), `${i}\n`)
-        await git.add(`f${i}.txt`)
-        await git.commit(`chore: commit ${i}`)
-      }
+      await bulkCommits(Array.from({ length: 10 }, (_, index) => ({
+        message: `chore: commit ${index + 1}`,
+        files: { [`f${index + 1}.txt`]: `${index + 1}\n` },
+      })))(atRepoPath(repoRoot))
 
       const context = await createAgentOperationContext({ repoRoot })
       const input = RepoContextRequestSchema.parse({ include: ['history'], historyLimit: 5 })
