@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { addRemote, addWorktree, bulkCommits, chain, createTempGitRepo } from '@gfargo/git-scenarios'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -386,31 +386,31 @@ describe('readOriginRemoteUrl finds remotes behind .git pointer files (#2210)', 
   beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'coco-pr-remote-')) })
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
-
-  it('reads a plain repo, as before', () => {
-    const repo = path.join(root, 'plain')
-    fs.mkdirSync(repo)
-    git(repo, 'init', '-q')
-    git(repo, 'remote', 'add', 'origin', 'https://github.com/o/plain.git')
-    expect(readOriginRemoteUrl(repo)).toBe('https://github.com/o/plain.git')
+  it('reads a plain repo, as before', async () => {
+    const repo = await createTempGitRepo()
+    try {
+      await addRemote('origin', 'https://github.com/o/plain.git')(repo)
+      expect(readOriginRemoteUrl(repo.path)).toBe('https://github.com/o/plain.git')
+    } finally {
+      await repo.cleanup()
+    }
   })
 
-  it('reads the main repo\'s origin for a linked worktree', () => {
-    const main = path.join(root, 'main')
-    fs.mkdirSync(main)
-    git(main, 'init', '-q', '-b', 'main')
-    git(main, 'config', 'user.email', 't@example.com')
-    git(main, 'config', 'user.name', 't')
-    fs.writeFileSync(path.join(main, 'a.txt'), 'a\n')
-    git(main, 'add', '.')
-    git(main, 'commit', '-q', '-m', 'init')
-    git(main, 'remote', 'add', 'origin', 'https://github.com/o/main.git')
+  it('reads the main repo\'s origin for a linked worktree', async () => {
+    const main = await createTempGitRepo()
     const wt = path.join(root, 'wt')
-    git(main, 'worktree', 'add', '-q', '-b', 'feature', wt)
-    // `.git` in the worktree is a pointer FILE, so the old lookup found nothing.
-    expect(fs.statSync(path.join(wt, '.git')).isFile()).toBe(true)
-    expect(readOriginRemoteUrl(wt)).toBe('https://github.com/o/main.git')
+    try {
+      await chain(
+        bulkCommits([{ message: 'init', files: { 'a.txt': 'a\n' } }]),
+        addRemote('origin', 'https://github.com/o/main.git'),
+        addWorktree(wt, { branch: 'feature' }),
+      )(main)
+      // `.git` in the worktree is a pointer FILE, so the old lookup found nothing.
+      expect(fs.statSync(path.join(wt, '.git')).isFile()).toBe(true)
+      expect(readOriginRemoteUrl(wt)).toBe('https://github.com/o/main.git')
+    } finally {
+      await main.cleanup()
+    }
   })
 
   it('reads the submodule\'s own config through its gitdir pointer', () => {

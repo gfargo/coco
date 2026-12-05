@@ -1,3 +1,4 @@
+import { bulkCommits, createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
@@ -402,19 +403,17 @@ describe('parseStatusV2 (#2210)', () => {
 })
 
 describe('getRepoSummary against a real repo (#2210)', () => {
+  // Fresh repo per test: each one moves HEAD, adds branches or a remote.
+  let repo: TempGitRepo
   let dir: string
   const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
 
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coco-ws-summary-'))
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
-    fs.writeFileSync(path.join(dir, 'a.txt'), 'a\n')
-    run('add', '.')
-    run('commit', '-q', '-m', 'init')
+  beforeEach(async () => {
+    repo = await createTempGitRepo()
+    dir = repo.path
+    await bulkCommits([{ message: 'init', files: { 'a.txt': 'a\n' } }])(repo)
   })
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => repo.cleanup())
 
   it('shows the checked-out branch, not a sibling branch at the same commit', async () => {
     // "aaa-sibling" sorts before "main", which the old for-each-ref
@@ -434,12 +433,12 @@ describe('getRepoSummary against a real repo (#2210)', () => {
   it('computes ahead/behind against the checked-out branch\'s own upstream', async () => {
     const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'coco-ws-remote-'))
     try {
+      // A real bare remote and push: the upstream has to exist for
+      // ahead/behind to be computed against it.
       execFileSync('git', ['init', '-q', '--bare'], { cwd: remote })
       run('remote', 'add', 'origin', remote)
       run('push', '-q', '-u', 'origin', 'main')
-      fs.writeFileSync(path.join(dir, 'b.txt'), 'b\n')
-      run('add', '.')
-      run('commit', '-q', '-m', 'local only')
+      await bulkCommits([{ message: 'local only', files: { 'b.txt': 'b\n' } }])(repo)
       run('branch', 'aaa-sibling') // no upstream; must not hide main's divergence
       const summary = await getRepoSummary(dir)
       expect(summary).toMatchObject({ branch: 'main', ahead: 1, behind: 0 })

@@ -1,7 +1,11 @@
-import { mkdtemp, rm, writeFile } from 'fs/promises'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { simpleGit } from 'simple-git'
+import {
+  bulkCommits,
+  chain,
+  checkoutBranch,
+  createBranch,
+  createTempGitRepo,
+  type TempGitRepo,
+} from '@gfargo/git-scenarios'
 import { Arguments } from 'yargs'
 import {
     COMMIT_CONTEXT_DEFAULT_LIMIT,
@@ -21,8 +25,8 @@ import {
 } from './logData'
 import { LogOptions } from '../commands/log/config'
 
-// Several tests here spin up a real temp git repo (mkdtemp + git init +
-// many commits) and shell out to walk the log. The default 5s budget is
+// Several tests here spin up a real temp git repo and shell out to walk
+// the log. The default 5s budget is
 // too tight for that I/O once the full suite runs all workers in parallel
 // (e.g. during `npm run release`), producing flaky timeouts that aren't
 // real failures. Give the whole file a generous budget instead.
@@ -567,97 +571,64 @@ describe('log data layer', () => {
   })
 
   describe('getLogRows empty-repo handling', () => {
-    it('returns [] on a freshly-initialized repo with no commits', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-log-empty-test-'))
-      try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.raw(['checkout', '-b', 'main'])
+    // Read-only tests share two repos: a fresh one (unborn HEAD on main)
+    // and one with a single commit.
+    let empty: TempGitRepo
+    let oneCommit: TempGitRepo
 
-        // Without the isEmptyRepo short-circuit this would throw with
-        // "your current branch 'main' does not have any commits yet".
-        const rows = await getLogRows(git, argv())
-        expect(rows).toEqual([])
-      } finally {
-        await rm(path, { recursive: true, force: true })
-      }
+    beforeAll(async () => {
+      ;[empty, oneCommit] = await Promise.all([createTempGitRepo(), createTempGitRepo()])
+      await bulkCommits([{ message: 'chore: initial', files: { 'README.md': '# repo\n' } }])(oneCommit)
+    })
+    afterAll(() => Promise.all([empty.cleanup(), oneCommit.cleanup()]))
+
+    it('returns [] on a freshly-initialized repo with no commits', async () => {
+      // Without the isEmptyRepo short-circuit this would throw with
+      // "your current branch 'main' does not have any commits yet".
+      const rows = await getLogRows(empty.git, argv())
+      expect(rows).toEqual([])
     })
 
     it('returns [] on an unborn HEAD even when git raises a localized error (#1708)', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-log-empty-locale-test-'))
+      const git = empty.git
+      // Simulate a non-English git build: the raw `git log` call fails
+      // with a message that doesn't contain either English phrase the
+      // old code matched on. The fix must fall back to a structural
+      // `rev-parse --verify HEAD` check (isEmptyRepo) instead of
+      // re-throwing.
+      const rawSpy = jest
+        .spyOn(git, 'raw')
+        .mockRejectedValueOnce(
+          new Error("fatal: la branche courante 'main' n'a pas encore de commit")
+        )
+
       try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.raw(['checkout', '-b', 'main'])
-
-        // Simulate a non-English git build: the raw `git log` call fails
-        // with a message that doesn't contain either English phrase the
-        // old code matched on. The fix must fall back to a structural
-        // `rev-parse --verify HEAD` check (isEmptyRepo) instead of
-        // re-throwing.
-        const rawSpy = jest
-          .spyOn(git, 'raw')
-          .mockRejectedValueOnce(
-            new Error("fatal: la branche courante 'main' n'a pas encore de commit")
-          )
-
         const rows = await getLogRows(git, argv())
         expect(rows).toEqual([])
-        rawSpy.mockRestore()
       } finally {
-        await rm(path, { recursive: true, force: true })
+        rawSpy.mockRestore()
       }
     })
 
     it('returns commit rows on a repo with commits', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-log-onecommit-test-'))
-      try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.addConfig('commit.gpgsign', 'false')
-        await git.raw(['checkout', '-b', 'main'])
-        await writeFile(join(path, 'README.md'), '# repo\n')
-        await git.add('README.md')
-        await git.commit('chore: initial')
-
-        const rows = await getLogRows(git, argv())
-        expect(rows.length).toBeGreaterThan(0)
-        const commitRows = getCommitRows(rows)
-        expect(commitRows[0]?.message).toBe('chore: initial')
-      } finally {
-        await rm(path, { recursive: true, force: true })
-      }
+      const rows = await getLogRows(oneCommit.git, argv())
+      expect(rows.length).toBeGreaterThan(0)
+      const commitRows = getCommitRows(rows)
+      expect(commitRows[0]?.message).toBe('chore: initial')
     })
 
     it('rethrows when git.raw fails for a reason unrelated to an unborn HEAD', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-log-realerror-test-'))
+      const git = oneCommit.git
+      // HEAD resolves fine here (there's a commit), so the failure
+      // below can't be an unborn-HEAD case — it must propagate.
+      const rawSpy = jest
+        .spyOn(git, 'raw')
+        .mockRejectedValueOnce(new Error('fatal: unknown option --bogus-flag'))
+
       try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.addConfig('commit.gpgsign', 'false')
-        await git.raw(['checkout', '-b', 'main'])
-        await writeFile(join(path, 'README.md'), '# repo\n')
-        await git.add('README.md')
-        await git.commit('chore: initial')
-
-        // HEAD resolves fine here (there's a commit), so the failure
-        // below can't be an unborn-HEAD case — it must propagate.
-        const rawSpy = jest
-          .spyOn(git, 'raw')
-          .mockRejectedValueOnce(new Error('fatal: unknown option --bogus-flag'))
-
         await expect(getLogRows(git, argv())).rejects.toThrow('fatal: unknown option --bogus-flag')
-        rawSpy.mockRestore()
       } finally {
-        await rm(path, { recursive: true, force: true })
+        rawSpy.mockRestore()
       }
     })
   })
@@ -671,19 +642,11 @@ describe('log data layer', () => {
     // -z sidesteps quoting entirely — assert the real filename survives
     // end-to-end and the diff preview actually finds the file.
     it('reports the raw UTF-8 filename and produces a non-empty diff preview', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-detail-nonascii-test-'))
+      const repo = await createTempGitRepo()
       try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.addConfig('commit.gpgsign', 'false')
-        await git.raw(['checkout', '-b', 'main'])
-
+        const git = repo.git
         const fileName = 'café.txt'
-        await writeFile(join(path, fileName), 'bonjour\n')
-        await git.add(fileName)
-        await git.commit('feat: add café file')
+        await bulkCommits([{ message: 'feat: add café file', files: { [fileName]: 'bonjour\n' } }])(repo)
         const rev = (await git.revparse(['HEAD'])).trim()
 
         const detail = await getCommitDetail(git, rev)
@@ -694,7 +657,7 @@ describe('log data layer', () => {
         const preview = await getCommitFilePreview(git, rev, detail.files[0])
         expect(preview.hunks.length).toBeGreaterThan(0)
       } finally {
-        await rm(path, { recursive: true, force: true })
+        await repo.cleanup()
       }
     })
   })
@@ -706,43 +669,33 @@ describe('log data layer', () => {
     // unions the walks and the max-count cap can slice an old
     // target off the bottom of a busy date-sorted result.
 
+    // Read-only tests share one repo: A <- B on main, plus a side branch
+    // off A with a commit C that only the side branch reaches.
+    let repo: TempGitRepo
+    let aRev: string
+
+    beforeAll(async () => {
+      repo = await createTempGitRepo()
+      await chain(
+        bulkCommits([{ message: 'chore: A', files: { 'a.md': 'a\n' } }]),
+        createBranch('side'),
+        bulkCommits([{ message: 'chore: B', files: { 'b.md': 'b\n' } }]),
+        checkoutBranch('side'),
+        bulkCommits([{ message: 'chore: C-on-side', files: { 'c.md': 'c\n' } }]),
+        checkoutBranch('main'),
+      )(repo)
+      aRev = (await repo.git.revparse(['side~1'])).trim()
+    })
+    afterAll(() => repo.cleanup())
+
     it('walks only from the target ref, ignoring --all from the input argv', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-anchored-test-'))
-      try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.addConfig('commit.gpgsign', 'false')
-        await git.raw(['checkout', '-b', 'main'])
+      // Anchor on commit A. Should return A and A's ancestors only —
+      // not B (newer on main), not C (on side branch).
+      const argvBase = argv({ all: true })  // even with --all set, the helper strips it
+      const anchoredRows = await getLogRowsAnchoredOn(repo.git, argvBase, aRev, { limit: 100 })
 
-        await writeFile(join(path, 'a.md'), 'a\n')
-        await git.add('a.md')
-        await git.commit('chore: A')
-        const aRev = (await git.revparse(['HEAD'])).trim()
-
-        await writeFile(join(path, 'b.md'), 'b\n')
-        await git.add('b.md')
-        await git.commit('chore: B')
-
-        // Branch off A and add a divergent commit C that only that
-        // branch can reach. C should NOT appear when we anchor on A.
-        await git.raw(['checkout', '-b', 'side', aRev])
-        await writeFile(join(path, 'c.md'), 'c\n')
-        await git.add('c.md')
-        await git.commit('chore: C-on-side')
-        await git.raw(['checkout', 'main'])
-
-        // Anchor on commit A. Should return A and A's ancestors only —
-        // not B (newer on main), not C (on side branch).
-        const argvBase = argv({ all: true })  // even with --all set, the helper strips it
-        const anchoredRows = await getLogRowsAnchoredOn(git, argvBase, aRev, { limit: 100 })
-
-        const subjects = getCommitRows(anchoredRows).map((r) => r.message)
-        expect(subjects).toEqual(['chore: A'])
-      } finally {
-        await rm(path, { recursive: true, force: true })
-      }
+      const subjects = getCommitRows(anchoredRows).map((r) => r.message)
+      expect(subjects).toEqual(['chore: A'])
     })
 
     it('uses COMMIT_CONTEXT_DEFAULT_LIMIT as the cap when no limit option is supplied', async () => {
@@ -758,25 +711,15 @@ describe('log data layer', () => {
     // --end-of-options so a hash-like value starting with a dash
     // (unusual but possible) doesn't get reinterpreted as a flag.
     it('passes --end-of-options before the targetHash positional (#1915)', async () => {
-      const path = await mkdtemp(join(tmpdir(), 'coco-anchored-eoo-test-'))
+      const git = repo.git
+      const rev = aRev
+
+      // Capture the raw args passed to git via a spy so we can assert
+      // --end-of-options precedes the hash, without needing to reach into
+      // implementation details beyond what the public API exposes.
+      const rawSpy = jest.spyOn(git, 'raw')
+
       try {
-        const git = simpleGit(path)
-        await git.init()
-        await git.addConfig('user.name', 'Coco Test')
-        await git.addConfig('user.email', 'coco@example.com')
-        await git.addConfig('commit.gpgsign', 'false')
-        await git.raw(['checkout', '-b', 'main'])
-
-        await writeFile(join(path, 'a.md'), 'a\n')
-        await git.add('a.md')
-        await git.commit('chore: initial')
-        const rev = (await git.revparse(['HEAD'])).trim()
-
-        // Capture the raw args passed to git via a spy so we can assert
-        // --end-of-options precedes the hash, without needing to reach into
-        // implementation details beyond what the public API exposes.
-        const rawSpy = jest.spyOn(git, 'raw')
-
         await getLogRowsAnchoredOn(git, argv(), rev, { limit: 10 })
 
         const capturedArgs = rawSpy.mock.calls[0]?.[0] as unknown as string[] | undefined
@@ -785,10 +728,8 @@ describe('log data layer', () => {
         const hashIdx = capturedArgs!.indexOf(rev)
         expect(eooIdx).toBeGreaterThan(-1)
         expect(hashIdx).toBeGreaterThan(eooIdx)
-
-        rawSpy.mockRestore()
       } finally {
-        await rm(path, { recursive: true, force: true })
+        rawSpy.mockRestore()
       }
     })
   })

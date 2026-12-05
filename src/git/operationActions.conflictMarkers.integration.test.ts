@@ -1,59 +1,54 @@
-import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { simpleGit, type SimpleGit } from 'simple-git'
+import {
+  addCommit,
+  bulkCommits,
+  chain,
+  checkoutBranch,
+  createTempGitRepo,
+  startMerge,
+  switchToBranch,
+  type TempGitRepo,
+} from '@gfargo/git-scenarios'
 import { findConflictMarkerLine } from './operationActions'
 
 // `s` in the conflicts view stages a file as-is, which marks the conflict
 // resolved. It used to do that with `<<<<<<<` lines still in the file.
 describe('findConflictMarkerLine', () => {
-  let dir: string
-  let git: SimpleGit
+  // The merge is built once; tests only rewrite f.txt in the worktree, so
+  // each one starts from the conflicted content git wrote.
+  let repo: TempGitRepo
+  let conflicted: string
 
-  const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
-
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-markers-'))
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
-    writeFileSync(join(dir, 'f.txt'), 'header\nshared\n')
-    run('add', '.')
-    run('commit', '-q', '-m', 'init')
-    run('checkout', '-q', '-b', 'other')
-    writeFileSync(join(dir, 'f.txt'), 'header\ntheirs\n')
-    run('commit', '-q', '-am', 'other side')
-    run('checkout', '-q', 'main')
-    writeFileSync(join(dir, 'f.txt'), 'header\nours\n')
-    run('commit', '-q', '-am', 'main side')
-    try {
-      run('merge', '-q', 'other')
-    } catch {
-      // Expected: the merge stops on the f.txt conflict.
-    }
-    git = simpleGit(dir)
+  beforeAll(async () => {
+    repo = await createTempGitRepo()
+    await chain(
+      bulkCommits([{ message: 'init', files: { 'f.txt': 'header\nshared\n' } }]),
+      switchToBranch('other'),
+      addCommit({ message: 'other side', files: { 'f.txt': 'header\ntheirs\n' } }),
+      checkoutBranch('main'),
+      addCommit({ message: 'main side', files: { 'f.txt': 'header\nours\n' } }),
+      // Stops on the f.txt conflict.
+      startMerge('other'),
+    )(repo)
+    conflicted = await repo.readFile('f.txt')
   })
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true })
-  })
+  beforeEach(() => repo.writeFile('f.txt', conflicted))
+  afterAll(() => repo.cleanup())
 
   it('finds the first marker of a real merge conflict', async () => {
-    expect(await findConflictMarkerLine(git, 'f.txt')).toBe(2)
+    expect(await findConflictMarkerLine(repo.git, 'f.txt')).toBe(2)
   })
 
   it('returns undefined once the markers are gone', async () => {
-    writeFileSync(join(dir, 'f.txt'), 'header\nours and theirs\n')
-    expect(await findConflictMarkerLine(git, 'f.txt')).toBeUndefined()
+    await repo.writeFile('f.txt', 'header\nours and theirs\n')
+    expect(await findConflictMarkerLine(repo.git, 'f.txt')).toBeUndefined()
   })
 
   it('does not count a lone ======= line (Markdown underline, banner comment)', async () => {
-    writeFileSync(join(dir, 'f.txt'), 'Title\n=======\n')
-    expect(await findConflictMarkerLine(git, 'f.txt')).toBeUndefined()
+    await repo.writeFile('f.txt', 'Title\n=======\n')
+    expect(await findConflictMarkerLine(repo.git, 'f.txt')).toBeUndefined()
   })
 
   it('returns undefined for a file it cannot read (deleted on one side)', async () => {
-    expect(await findConflictMarkerLine(git, 'missing.txt')).toBeUndefined()
+    expect(await findConflictMarkerLine(repo.git, 'missing.txt')).toBeUndefined()
   })
 })

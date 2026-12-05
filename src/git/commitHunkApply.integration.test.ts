@@ -1,8 +1,7 @@
+import { bulkCommits, createTempGitRepo, setConfig, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { simpleGit } from 'simple-git'
 import { extractDiffHunk } from '../workstation/chrome/hunkExtraction'
 import { getCommitFilePreview } from './logData'
 
@@ -13,22 +12,20 @@ import { getCommitFilePreview } from './logData'
 // match or, for added lines, silently drops the line endings. Display
 // sanitising therefore has to happen at render time.
 describe('applying a hunk taken from a commit preview (#2204)', () => {
+  let repo: TempGitRepo
   let dir: string
   const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
 
-  beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'coco-crlf-hunk-')))
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
-    run('config', 'core.autocrlf', 'false')
+  beforeEach(async () => {
+    repo = await createTempGitRepo()
+    dir = repo.path
+    await setConfig('core.autocrlf', 'false')(repo)
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => repo.cleanup())
 
   async function previewHunkPatch(): Promise<string> {
-    const git = simpleGit(dir)
     const hash = run('rev-parse', 'HEAD').trim()
-    const preview = await getCommitFilePreview(git, hash, { path: 'win.txt' } as never)
+    const preview = await getCommitFilePreview(repo.git, hash, { path: 'win.txt' } as never)
     const extracted = extractDiffHunk({
       lines: preview.hunks,
       cursorOffset: preview.hunks.findIndex((line) => line.startsWith('@@')),
@@ -39,11 +36,10 @@ describe('applying a hunk taken from a commit preview (#2204)', () => {
   }
 
   it('keeps the carriage returns of a CRLF file so the patch still applies', async () => {
-    writeFileSync(join(dir, 'win.txt'), 'one\r\ntwo\r\n')
-    run('add', '.')
-    run('commit', '-q', '-m', 'base')
-    writeFileSync(join(dir, 'win.txt'), 'one\r\nTWO\r\nthree\r\n')
-    run('commit', '-q', '-am', 'change')
+    await bulkCommits([
+      { message: 'base', files: { 'win.txt': 'one\r\ntwo\r\n' } },
+      { message: 'change', files: { 'win.txt': 'one\r\nTWO\r\nthree\r\n' } },
+    ])(repo)
     const patch = await previewHunkPatch()
 
     // Revert to the base content and apply the previewed hunk back.
