@@ -1,19 +1,20 @@
+import { createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
 import * as fs from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
 import { simpleGit, SimpleGit } from 'simple-git'
 import { getHooksStatus, HOOK_MARKER, installHooks, uninstallHooks } from './manageHooks'
 
 describe('manageHooks (#1591)', () => {
+  let repo: TempGitRepo
   let repoDir: string
   let git: SimpleGit
   let originalCwd: string
 
   beforeEach(async () => {
     originalCwd = process.cwd()
-    repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'coco-hooks-')))
+    repo = await createTempGitRepo()
+    repoDir = fs.realpathSync(repo.path)
     git = simpleGit(repoDir)
-    await git.init()
     // `resolveHooksDir` resolves `git rev-parse --git-path hooks`'s output
     // against `process.cwd()` — the same invariant `applyRepoFlag` maintains
     // in production (it chdir's before any command touches git). Match that
