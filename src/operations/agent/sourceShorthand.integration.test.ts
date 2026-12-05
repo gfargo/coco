@@ -2,28 +2,25 @@
  * #2041 — source shorthands expand against a real repository.
  */
 import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
+import { emptyCommit, type TempGitRepo } from '@gfargo/git-scenarios'
+import { createAgentRepo } from '../../test/builders/agentRepos'
 import { createAgentOperationContext, expandChangeSource } from './context'
 import { AgentTaskInputSchema, ChangeSourceShorthandSchema } from './schemas'
 
 jest.setTimeout(30_000)
 
 describe('expandChangeSource', () => {
+  let repo: TempGitRepo
   let dir: string
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
   const expand = async (source: string) =>
     expandChangeSource(source, await createAgentOperationContext({ repoRoot: dir }))
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-shorthand-'))
-    git('init', '-q', '-b', 'main')
-    git('config', 'user.email', 't@example.com')
-    git('config', 'user.name', 't')
-    git('commit', '-q', '--allow-empty', '-m', 'one')
+  beforeEach(async () => {
+    repo = await createAgentRepo(emptyCommit('one'))
+    dir = repo.path
   })
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => repo.cleanup())
 
   it.each([
     ['staged', { type: 'staged' }],
