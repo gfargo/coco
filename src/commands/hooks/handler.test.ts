@@ -1,7 +1,6 @@
+import { createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
 import * as fs from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
-import { simpleGit } from 'simple-git'
 import { Logger } from '../../lib/utils/logger'
 import { handler } from './handler'
 import { HooksArgv } from './config'
@@ -12,14 +11,15 @@ import { HooksArgv } from './config'
 jest.setTimeout(15000)
 
 describe('coco hooks <action> (#1591)', () => {
+  let repo: TempGitRepo
   let repoDir: string
   let originalCwd: string
   let logger: Logger
 
   beforeEach(async () => {
     originalCwd = process.cwd()
-    repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'coco-hooks-cmd-')))
-    await simpleGit(repoDir).init()
+    repo = await createTempGitRepo()
+    repoDir = fs.realpathSync(repo.path)
     process.chdir(repoDir)
     logger = {
       log: jest.fn(),

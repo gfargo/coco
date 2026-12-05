@@ -1,3 +1,4 @@
+import { addRemote, createTempGitRepo, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
 import { mkdtempSync, realpathSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
@@ -9,20 +10,24 @@ import { createCancellableGit } from './cancellableGit'
 // hang exactly like an unresponsive server, with no network involved (git
 // appends the repo path to that command; the `#` turns it into a comment).
 describe('createCancellableGit (#2199)', () => {
+  let repo: TempGitRepo
   let dir: string
   let remote: string
   const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
 
-  beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'coco-cancel-')))
+  beforeEach(async () => {
+    repo = await createTempGitRepo()
+    dir = realpathSync(repo.path)
+    // The remote is bare; git-scenarios has no bare-repo factory, so it stays raw.
     remote = realpathSync(mkdtempSync(join(tmpdir(), 'coco-cancel-remote-')))
     run(remote, 'init', '-q', '--bare')
-    run(dir, 'init', '-q', '-b', 'main')
-    run(dir, 'remote', 'add', 'origin', remote)
+    await addRemote('origin', remote)(repo)
+    // Raw git: simple-git (which `setConfig` runs through) refuses to set
+    // remote.*.uploadpack without allowUnsafePack.
     run(dir, 'config', 'remote.origin.uploadpack', 'sleep 5 #')
   })
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true })
+  afterEach(async () => {
+    await repo.cleanup()
     rmSync(remote, { recursive: true, force: true })
   })
 

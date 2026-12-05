@@ -4,11 +4,11 @@
  * untracked changes"). The apply path now commits the STAGED content and
  * leaves the disk edits unstaged. Real repo, real `git`.
  */
+import { addCommit, createTempGitRepo, installHook, type TempGitRepo } from '@gfargo/git-scenarios'
 import { execFileSync } from 'child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { simpleGit, type SimpleGit } from 'simple-git'
+import { type SimpleGit } from 'simple-git'
 import { getChanges } from '../../lib/simple-git/getChanges'
 import { Logger } from '../../lib/utils/logger'
 import { applyCommitSplitPlan, type CommitSplitPlan } from './split'
@@ -23,24 +23,21 @@ const emptyHunkInventory = { hunks: [], byId: new Map(), byFile: new Map() } as 
 jest.setTimeout(30_000)
 
 describe('applyCommitSplitPlan with partially staged files (#2129)', () => {
+  let repo: TempGitRepo
   let dir: string
   let git: SimpleGit
 
   const run = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
   const write = (name: string, content: string) => writeFileSync(join(dir, name), content)
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'coco-split-partial-'))
-    run('init', '-q', '-b', 'main')
-    run('config', 'user.email', 't@example.com')
-    run('config', 'user.name', 't')
-    write('base.txt', 'base\n')
-    run('add', '.')
-    run('commit', '-q', '-m', 'init')
-    git = simpleGit(dir)
+  beforeEach(async () => {
+    repo = await createTempGitRepo()
+    dir = repo.path
+    await addCommit({ message: 'init', files: { 'base.txt': 'base\n' } })(repo)
+    git = repo.git
   })
 
-  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  afterEach(() => repo.cleanup())
 
   async function apply(plan: CommitSplitPlan, noVerify = true) {
     const changes = await getChanges({ git })
@@ -94,11 +91,10 @@ describe('applyCommitSplitPlan with partially staged files (#2129)', () => {
     run('add', 'new.txt', 'other.txt')
     write('new.txt', 'staged v1\nunstaged v2\n')
     // A pre-commit hook that rejects any commit touching new.txt.
-    writeFileSync(
-      join(dir, '.git', 'hooks', 'pre-commit'),
-      '#!/bin/sh\ngit diff --cached --name-only | grep -q new.txt && exit 1\nexit 0\n',
-      { mode: 0o755 }
-    )
+    await installHook(
+      'pre-commit',
+      '#!/bin/sh\ngit diff --cached --name-only | grep -q new.txt && exit 1\nexit 0\n'
+    )(repo)
 
     const result = await apply(
       {
