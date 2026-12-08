@@ -1578,12 +1578,12 @@
   dependencies:
     "@mistralai/mistralai" "3.4.0"
 
-"@langchain/ollama@^1.2.7":
-  version "1.3.0"
-  resolved "https://registry.yarnpkg.com/@langchain/ollama/-/ollama-1.3.0.tgz#cd9bdb88ddd5b69c6b8cd0870930a27704fe8da9"
-  integrity sha512-uzLkZVTXN0SI5zAoJbJzL4y/QN7gbmJ1txBgFfqJ5M0Qf+Yu2Zu8q98L3jIrfM+akWMaNmRU4R4APhcfQmeIsw==
+"@langchain/ollama@^1.3.1":
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/@langchain/ollama/-/ollama-1.3.1.tgz#15fa187b50700a7bb2c02a0e1bf0391b1cf63d7e"
+  integrity sha512-YQhfLZsJ80Z/ieujybwYpziGjDFsCgaHWztw3LmgrwjPqdFT1RJmtkrMGGK2juun6NwwI7hsAPkTe+IJBR9z6w==
   dependencies:
-    ollama "^0.6.3"
+    ollama "^0.6.4"
 
 "@langchain/openai@1.4.5":
   version "1.4.5"
@@ -5303,10 +5303,10 @@ ohash@^2.0.11:
   resolved "https://registry.npmjs.org/ohash/-/ohash-2.0.11.tgz"
   integrity sha512-RdR9FQrFwNBNXAr4GixM8YaRZRJ5PUWbKYbE5eOsrwAjJW0q2REGcf79oYPsLyskQCZG1PLN+S/K1V00joZAoQ==
 
-ollama@^0.6.3:
-  version "0.6.3"
-  resolved "https://registry.npmjs.org/ollama/-/ollama-0.6.3.tgz"
-  integrity sha512-KEWEhIqE5wtfzEIZbDCLH51VFZ6Z3ZSa6sIOg/E/tBV8S51flyqBOXi+bRxlOYKDf8i327zG9eSTb8IJxvm3Zg==
+ollama@^0.6.4:
+  version "0.6.4"
+  resolved "https://registry.yarnpkg.com/ollama/-/ollama-0.6.4.tgz#1f0886402dba4f7fee1bc479529d9499f26eddfc"
+  integrity sha512-KzM6b5Sq0TgipeMTdImuELr/V4eNqrTf37PRzUTHCPPieFmboYw6qPn+pX7+lg0nSP1jsKwy4AFkiQFXhqHeZA==
   dependencies:
     whatwg-fetch "^3.6.20"
 
