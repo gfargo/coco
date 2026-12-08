@@ -110,7 +110,7 @@
     "coco:esm": "node dist/index.esm.mjs"
   },
   "devDependencies": {
-    "@commitlint/types": "^21.0.1",
+    "@commitlint/types": "^21.3.0",
     "@gfargo/git-scenarios": "^1.7.0",
     "@rollup/plugin-commonjs": "^29.0.0",
     "@rollup/plugin-eslint": "^9.0.5",
