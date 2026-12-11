@@ -148,7 +148,7 @@ git push origin main
 
 The release is cut manually via `npm run release` (release-it). It:
 1. Pulls `--ff-only`
-2. Runs lint + full test suite
+2. Runs lint and typecheck, then checks that GitHub CI passed on the commit being released (`npm run release:ci-status`; it waits up to 20 minutes for checks still running)
 3. Bumps version, commits, tags, pushes
 4. Creates the GitHub release
 5. Publishes to npm
@@ -159,7 +159,7 @@ The Homebrew tap updates automatically from the GitHub release via
 ## Checklist summary
 
 - [ ] Open PRs reviewed and merged (or explicitly skipped)
-- [ ] Local tests green on main
+- [ ] CI green on the `main` commit being released
 - [ ] `specs/RELEASE_NOTES_<version>.md` written
 - [ ] Wiki pages created/updated and pushed
 - [ ] Website sections updated and pushed

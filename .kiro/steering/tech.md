@@ -161,7 +161,12 @@ demos — one command keeps the marketing site in sync after any visual change. 
 ## Releases (`.release-it.json`)
 
 - `npm run release` runs `release-it` — releases only from `main`.
-- `before:init`: `git pull --ff-only` → `npm run lint` → `npm test` (full gate).
+- `before:init`: `git pull --ff-only` → `npm run lint` → `npm run typecheck` → `npm run release:ci-status`.
+  The last step (`bin/verifyCiStatus.ts`) requires the `Quality & package` and `Tests & coverage`
+  CI jobs to have passed on the exact commit being released, waiting up to 20 min if they are still
+  running, and fails on any failed check. The full jest suite is not re-run locally: the release
+  machine also hosts self-hosted Actions runners, and under their load the git-heavy suites time out.
+  Needs `gh` signed in.
 - Bumps version, commits `chore: release v${version}`, tags, pushes, creates the
   GitHub release, and publishes to npm.
 - `after:bump`: `bin/verifyRelease.mjs` + `auto-changelog`.
