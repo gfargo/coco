@@ -1,10 +1,11 @@
 import {
   addCommit,
+  bulkCommits,
   chain,
   checkoutBranch,
   createTempGitRepo,
   detachedHeadScenario,
-  midBisectScenario,
+  startBisect,
   startRebase,
   switchToBranch,
   type TempGitRepo,
@@ -29,15 +30,30 @@ function getLogCalls(logger: ReturnType<typeof createLogger>): string[] {
   return (logger.log as jest.Mock).mock.calls.map(([message]) => String(message))
 }
 
+// 20 commits on main, then `git bisect start HEAD HEAD~19`: HEAD is detached
+// at the midpoint candidate and no good/bad decisions are logged yet.
+async function midBisect(repo: TempGitRepo): Promise<void> {
+  await bulkCommits(
+    Array.from({ length: 20 }, (_, i) => {
+      const step = String(i + 1).padStart(2, '0')
+      return {
+        message: i === 0 ? 'chore: initial scaffold' : `feat: step ${step}`,
+        files: { [`src/step-${step}.ts`]: `export const step${step} = ${i + 1}\n` },
+      }
+    }),
+  )(repo)
+  const bad = (await repo.git.revparse(['HEAD'])).trim()
+  const good = (await repo.git.revparse(['HEAD~19'])).trim()
+  await startBisect({ bad, good })(repo)
+}
+
 describe('getCommitLogCurrentBranch — edge states', () => {
-  // The mid-bisect fixture is the heaviest in the suite: it builds 20
-  // sequential commits (~40+ git subprocesses, serialized by simple-git's
-  // own queue) and runs `git bisect start`. Uncontended that's ~14s; under
-  // the full parallel suite (jest spreads workers all forking git at once)
-  // CPU/IO contention pushed it past the old 20s budget and jest aborted
-  // with a timeout — the one true parallel-only flake in the suite (no
-  // assertion ever fails; temp dirs are already unique per test). 60s gives
-  // ample headroom under load without serializing anything.
+  // The mid-bisect case needs a 20-commit history. git-scenarios'
+  // `midBisectScenario` builds it one `git commit` at a time (~40 git
+  // processes), which took ~14s idle and blew past 60s when the machine was
+  // loaded (release-it runs this suite on a developer's laptop). The fixture
+  // below writes the same shape through one `bulkCommits` fast-import, so it
+  // costs a handful of processes. The 60s budget stays as headroom.
   jest.setTimeout(60000)
 
   let repo: TempGitRepo
@@ -93,7 +109,7 @@ describe('getCommitLogCurrentBranch — edge states', () => {
 
   // #3 — Mid-bisect: HEAD is detached at the midpoint candidate.
   it('mid-bisect — logs a clean status, returns []', async () => {
-    await midBisectScenario.setup(repo)
+    await midBisect(repo)
     const logger = createLogger()
 
     const result = await getCommitLogCurrentBranch({ git: repo.git, logger })
