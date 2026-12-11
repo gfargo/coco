@@ -56,6 +56,7 @@ export default {
   // identity) instead of the developer's own; see the file for why. It is a
   // globalSetup so the environment reaches the workers and every git they spawn.
   globalSetup: '<rootDir>/src/test/setup/hermeticGitConfig.ts',
+  globalTeardown: '<rootDir>/src/test/setup/hermeticGitConfigTeardown.ts',
   // Coverage configuration — opt-in via `--coverage` so the default
   // `npm run test:jest` stays fast. CI runs `--coverage` to upload
   // lcov output to Codecov.
