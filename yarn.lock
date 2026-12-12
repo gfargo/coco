@@ -1564,10 +1564,10 @@
     p-queue "^6.6.2"
     zod "^4.6.6"
 
-"@langchain/google-genai@^2.1.31":
-  version "2.3.2"
-  resolved "https://registry.yarnpkg.com/@langchain/google-genai/-/google-genai-2.3.2.tgz#48a2756bdf0bc34b8671c26bb4f12cb424a90c9c"
-  integrity sha512-wiiHx3aBJmWJcKmYs/4xZo5KNRICYjdbwegtmH8ega7liYFKBY6e1F4ocMNL+ylApaRIYeO54ceAHNbKmRVHeQ==
+"@langchain/google-genai@^2.3.8":
+  version "2.3.8"
+  resolved "https://registry.yarnpkg.com/@langchain/google-genai/-/google-genai-2.3.8.tgz#9d67b6e04fdcec565973bf8337fa10d9a96370ab"
+  integrity sha512-ABFJeTgw2zYgsXPjC45o59isvWf0tbjX1lCZ3PXFxDa/YNy2RJxCu3UEL3Bt2D+EJG0BDrp8sVHaTkH1+/wPOA==
   dependencies:
     "@google/generative-ai" "^0.24.1"
 
