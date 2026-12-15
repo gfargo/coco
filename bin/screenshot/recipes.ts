@@ -159,6 +159,19 @@ const NEW_THEME_GALLERY_PRESETS = [
   'challenger-deep', 'moonfly',
 ] as const
 
+/**
+ * Shared keystrokes for the `coco commit` demos. They run the real
+ * interactive flow (`commit -i`) and commit into the throwaway scenario
+ * repo, so no preview flag is needed.
+ */
+const COMMIT_FLOW_ACTIONS: ScreenshotRecipeAction[] = [
+  // Startup + LLM response, then time to read the drafted message.
+  { kind: 'sleep', ms: 8000 },
+  // "Looks good!" is preselected: accept the draft and commit.
+  { kind: 'key', key: 'Enter' },
+  { kind: 'sleep', ms: 2500 },
+]
+
 export const RECIPES: ScreenshotRecipe[] = [
   // ─────────────────────────────────────────────────────────────────
   // `coco ui` — workstation across representative scenarios
@@ -1356,8 +1369,8 @@ export const RECIPES: ScreenshotRecipe[] = [
   {
     name: 'demo-commit-flow',
     description: 'coco commit: AI drafts a Conventional Commit message from staged code changes',
-    scenario: 'partial-stage',
-    command: 'commit --dry-run',
+    scenario: 'staged-js-showcase',
+    command: 'commit -i',
     emitGif: true,
     dimensions: { cols: 100, rows: 28 },
     visibleCommand: 'coco commit',
@@ -1365,10 +1378,7 @@ export const RECIPES: ScreenshotRecipe[] = [
       COCO_SERVICE_PROVIDER: 'openai',
       COCO_SERVICE_MODEL: 'gpt-4o-mini',
     },
-    actions: [
-      // dist/ build: near-instant startup. LLM call ~2-4s.
-      { kind: 'sleep', ms: 5000 },
-    ],
+    actions: COMMIT_FLOW_ACTIONS,
   },
   {
     name: 'demo-changelog',
@@ -1985,20 +1995,16 @@ export const RECIPES: ScreenshotRecipe[] = [
   {
     name: 'readme-commit',
     description: 'README hero: coco commit generates an AI commit message — compact and fast',
-    scenario: 'partial-stage',
-    command: 'commit --dry-run',
+    scenario: 'staged-js-showcase',
+    command: 'commit -i',
     emitGif: true,
     visibleCommand: 'coco commit',
-    dimensions: { cols: 80, rows: 20 },
+    dimensions: { cols: 80, rows: 32 },
     env: {
       COCO_SERVICE_PROVIDER: 'openai',
       COCO_SERVICE_MODEL: 'gpt-4o-mini',
     },
-    actions: [
-      // With dist/ build, startup is near-instant (~200ms). LLM response
-      // from gpt-4o-mini typically takes 2-4s. 5s total keeps the GIF tight.
-      { kind: 'sleep', ms: 5000 },
-    ],
+    actions: COMMIT_FLOW_ACTIONS,
   },
   {
     name: 'readme-workstation',
@@ -2034,8 +2040,8 @@ export const RECIPES: ScreenshotRecipe[] = [
   {
     name: 'hero-commit',
     description: 'Hero: coco commit — type command, AI drafts a commit message, done',
-    scenario: 'partial-stage',
-    command: 'commit --dry-run',
+    scenario: 'staged-js-showcase',
+    command: 'commit -i',
     emitGif: true,
     dimensions: { cols: 130, rows: 32 },
     visibleCommand: 'coco commit',
@@ -2043,10 +2049,7 @@ export const RECIPES: ScreenshotRecipe[] = [
       COCO_SERVICE_PROVIDER: 'openai',
       COCO_SERVICE_MODEL: 'gpt-4o-mini',
     },
-    actions: [
-      // Wait for the LLM to return (fast model, ~2-4s).
-      { kind: 'sleep', ms: 5000 },
-    ],
+    actions: COMMIT_FLOW_ACTIONS,
   },
   {
     name: 'hero-split',
@@ -2064,7 +2067,9 @@ export const RECIPES: ScreenshotRecipe[] = [
       // LLM plans the split groups (~4-8s), then the plan displays and
       // the apply prompt appears. Wait for the full flow to render.
       { kind: 'sleep', ms: 14000 },
-      // Confirm the apply prompt (Y is default, just press Enter).
+      // Confirm the apply prompt. It defaults to No, so answer explicitly.
+      { kind: 'type', text: 'y' },
+      { kind: 'sleep', ms: 600 },
       { kind: 'key', key: 'Enter' },
       // Let the commits land and the success message render.
       { kind: 'sleep', ms: 4000 },

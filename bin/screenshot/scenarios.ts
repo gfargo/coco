@@ -13,6 +13,8 @@ import {
   defineScenario,
   listRegistered,
   registerScenario,
+  stageFiles,
+  writeFiles,
 } from '@gfargo/git-scenarios'
 
 // A recognizable JavaScript module before/after a real refactor, so the
@@ -131,6 +133,28 @@ if (!listRegistered().some((entry) => entry.name === 'diff-js-showcase')) {
           message: 'refactor(rate-limiter): switch to a sliding-window algorithm',
           files: { 'src/rate-limiter.js': RATE_LIMITER_AFTER },
         }),
+      ),
+    })
+  )
+}
+
+if (!listRegistered().some((entry) => entry.name === 'staged-js-showcase')) {
+  registerScenario(
+    defineScenario({
+      name: 'staged-js-showcase',
+      summary: 'The rate-limiter refactor, staged and ready to commit',
+      description:
+        'The same src/rate-limiter.js rewrite as diff-js-showcase, staged on main ' +
+        'instead of committed. Used for the `coco commit` demos so the model has a ' +
+        'realistic change to describe.',
+      kind: 'worktree',
+      setup: chain(
+        addCommit({
+          message: 'feat: add fixed-window rate limiter',
+          files: { 'README.md': README, 'src/rate-limiter.js': RATE_LIMITER_BEFORE },
+        }),
+        writeFiles({ 'src/rate-limiter.js': RATE_LIMITER_AFTER }),
+        stageFiles('src/rate-limiter.js'),
       ),
     })
   )

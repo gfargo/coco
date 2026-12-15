@@ -198,7 +198,7 @@ preset gets a palette derived from its own accents.
 | `demo-help-overlay` | Open/scroll/close help | ~7s |
 | `demo-search-filter` | Live filter with `/` | ~5s |
 | `demo-workspace-to-ui` | Workspace → repo → ui → quit back | ~12s |
-| `demo-commit-flow` | `coco commit --dry-run` | ~5s |
+| `demo-commit-flow` | `coco commit`: draft, accept, commit | ~12s |
 | `demo-changelog` | `coco changelog --branch main` | ~5s |
 | `demo-view-keys` | `g?` per-view key strip, list changes per view (#1137) | ~9s |
 
