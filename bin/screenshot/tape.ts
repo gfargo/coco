@@ -339,13 +339,13 @@ export function buildTape(recipe: ScreenshotRecipe, options: TapeOptions): strin
     recipe.theme === 'monochrome' ? `Enter` : null,
     // For GIF recipes with visibleCommand: Show the terminal, start GIF
     // recording, type the pretty command visibly. The alias wraps the real
-    // command (with hidden --repo/--dry-run flags) so the viewer watches
+    // command (with hidden flags such as --repo) so the viewer watches
     // `coco commit` execute live — spinner, output, everything streams in
     // naturally. No hide/show dance.
     ...(recipe.emitGif && recipe.visibleCommand ? [
       // Build a bash function that wraps the real command behind the pretty
       // visible one. E.g. typing `coco commit` actually runs
-      // `coco commit --dry-run --repo /tmp/...`
+      // `coco commit -i --repo /tmp/...`
       `Type "function coco() { ${quoteTapeString(options.cocoCommand)} ${quoteTapeString(recipe.command)} --repo ${quoteTapeString(options.cwd)}; }"`,
       `Enter`,
       `Sleep 100ms`,
