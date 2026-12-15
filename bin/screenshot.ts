@@ -27,6 +27,7 @@ import { fromScenario, listRegistered } from '@gfargo/git-scenarios'
 // Side-effect import: registers screenshot-only custom scenarios into the
 // git-scenarios registry before any `fromScenario` / `listRegistered` call.
 import './screenshot/scenarios'
+import { createIsolatedGitConfig } from './screenshot/gitConfig'
 import { findRecipe, listRecipeNames, RECIPES, type ScreenshotRecipe } from './screenshot/recipes'
 import { buildTape, createSecretRedactor, hasForwardedSecrets } from './screenshot/tape'
 
@@ -392,6 +393,8 @@ async function runRecipe(recipe: ScreenshotRecipe, options: { keepTape: boolean;
     }
   }
 
+  const gitConfig = createIsolatedGitConfig()
+
   try {
     const tape = buildTape(recipe, {
       cwd: repo.path,
@@ -402,6 +405,7 @@ async function runRecipe(recipe: ScreenshotRecipe, options: { keepTape: boolean;
       nodeBinDir: NODE_BIN_DIR,
       ghMockDir,
       glabMockDir,
+      gitConfigGlobal: gitConfig.path,
     })
     writeFileSync(tapePath, tape, 'utf8')
 
@@ -469,6 +473,7 @@ async function runRecipe(recipe: ScreenshotRecipe, options: { keepTape: boolean;
     if (ghMockDir) {
       rmSync(ghMockDir, { recursive: true, force: true })
     }
+    gitConfig.cleanup()
     await repo.cleanup()
   }
 }

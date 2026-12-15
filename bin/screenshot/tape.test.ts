@@ -106,7 +106,7 @@ describe('hasForwardedSecrets', () => {
 // VHS rows are ~18.4px, not the calibrated 16.55px, so an exact-height window
 // held only 21 rows and every capture said "Terminal too small".
 describe('buildTape window height', () => {
-  const options = { cwd: '/tmp/repo', outputPng: '/tmp/out.png', cocoCommand: 'coco', repoRoot: '/repo', nodeBinDir: '/node' }
+  const options = { cwd: '/tmp/repo', outputPng: '/tmp/out.png', cocoCommand: 'coco', repoRoot: '/repo', nodeBinDir: '/node', gitConfigGlobal: '/tmp/gitconfig' }
   const heightOf = (name: string) => {
     const recipe = findRecipe(name)
     if (!recipe) throw new Error(`no recipe ${name}`)

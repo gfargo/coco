@@ -80,6 +80,7 @@ describe('buildTape theme integration', () => {
     cocoCommand: 'tsx src/index.ts',
     repoRoot: '/repo',
     nodeBinDir: '/node',
+    gitConfigGlobal: '/tmp/gitconfig',
   }
 
   function setThemeLine(recipeName: string): string {
@@ -119,6 +120,7 @@ describe('buildTape launch-settle modes', () => {
     cocoCommand: 'tsx src/index.ts',
     repoRoot: '/repo',
     nodeBinDir: '/node',
+    gitConfigGlobal: '/tmp/gitconfig',
   }
 
   function tapeLines(recipeName: string): string[] {
