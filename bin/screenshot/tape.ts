@@ -62,6 +62,11 @@ type TapeOptions = {
   ghMockDir?: string
   /** Optional directory holding a mock `glab`. Prepended to PATH like `ghMockDir`. */
   glabMockDir?: string
+  /**
+   * Absolute path to the recording's throwaway global git config (see
+   * `gitConfig.ts`), exported as `GIT_CONFIG_GLOBAL` inside the VHS shell.
+   */
+  gitConfigGlobal: string
 }
 
 const DEFAULT_DIMENSIONS = { cols: 140, rows: 40 } as const
@@ -309,10 +314,11 @@ export function buildTape(recipe: ScreenshotRecipe, options: TapeOptions): strin
     `Type "cd ${quoteTapeString(options.cwd)}"`,
     `Enter`,
     `Sleep 300ms`,
-    // VHS spawns a fresh bash without the user's gitconfig. Mark all
-    // directories as safe so git doesn't refuse to operate on the
-    // temp scenario dir (macOS safe.directory check).
-    `Type "git config --global --add safe.directory '*'"`,
+    // Use a throwaway global git config that marks every directory as safe,
+    // so git doesn't refuse to operate on the temp scenario dir (macOS
+    // safe.directory check). Never run `git config --global` without this:
+    // it would write to the real ~/.gitconfig of whoever records.
+    `Type "export GIT_CONFIG_GLOBAL='${quoteTapeString(options.gitConfigGlobal)}'"`,
     `Enter`,
     `Sleep 300ms`,
     // Ensure the VHS shell can find node + tsx + git + gh + system utils.

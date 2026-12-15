@@ -24,6 +24,7 @@ Three components:
 - **`bin/screenshot/recipes.ts`** — catalog of named scenes. Each recipe declares which `@gfargo/git-scenarios` scenario to spin up, which coco command to run, what keystrokes to send, and the terminal dimensions.
 - **`bin/screenshot/tape.ts`** — converts a recipe into a [VHS tape file](https://github.com/charmbracelet/vhs#vhs-tapes) (the DSL that drives the PTY).
 - **`bin/screenshot/terminalThemes.ts`** — resolves the VHS terminal palette for a coco preset (matching background/foreground per theme, ANSI slots derived from coco's own accents). See the "Terminal palette" note under Determinism.
+- **`bin/screenshot/gitConfig.ts`** — creates the throwaway global git config each recording uses.
 - **`bin/screenshot.ts`** — the driver: spins up the scenario, generates the tape, hands it to `vhs`, captures the PNG, cleans up.
 
 ## Determinism
@@ -44,7 +45,7 @@ VHS spawns a fresh `bash` shell that does NOT inherit the parent process's envir
 
 2. **Settle time must account for git data load** — The dist/ build starts in <200ms, but the workstation's async git data load takes ~1-2s. The `POST_LAUNCH_SETTLE_MS` constant (currently 2500ms) gives enough time for the full view to paint. If screenshots show "loading commits" or empty state, increase this value.
 
-3. **macOS `/var` → `/private/var` symlink** — Temp dirs created by Node live at `/var/folders/...` but the real path is `/private/var/folders/...`. Git's `safe.directory` checks can fail on the symlinked path. The driver resolves symlinks via `realpathSync()` and the tape runs `git config --global --add safe.directory '*'` in the hidden setup.
+3. **macOS `/var` → `/private/var` symlink** — Temp dirs created by Node live at `/var/folders/...` but the real path is `/private/var/folders/...`. Git's `safe.directory` checks can fail on the symlinked path. The driver resolves symlinks via `realpathSync()` and the tape exports `GIT_CONFIG_GLOBAL` pointing at a throwaway config (`gitConfig.ts`) that sets `safe.directory = *`. That file includes your real global config, so commit identity and signing still work, and it is deleted after the recording. Never run `git config --global` against the real config from a tape.
 
 4. **`--repo` flag is required** — VHS's `cd` command changes the shell's cwd, but coco's `process.chdir()` in the `--repo` handler is what actually binds the git instance. Always pass `--repo <path>` explicitly rather than relying on cwd.
 
