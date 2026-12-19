@@ -1678,10 +1678,10 @@
   dependencies:
     "@google/generative-ai" "^0.24.1"
 
-"@langchain/mistralai@^1.2.1":
-  version "1.2.1"
-  resolved "https://registry.yarnpkg.com/@langchain/mistralai/-/mistralai-1.2.1.tgz#71c6e77fdb97f3f5ba38f6ec4fc15732a158a1fd"
-  integrity sha512-gwY46kBe4m0Md9k2blpBOXh9i09Dq3a5G1m49QvzmMgr2MRK79AYwvirDRuSIk+Qgbewqya+o3dLmLaRULRuBw==
+"@langchain/mistralai@^1.2.2":
+  version "1.2.2"
+  resolved "https://registry.yarnpkg.com/@langchain/mistralai/-/mistralai-1.2.2.tgz#661fdc2cffaaf02461fd7d772d04587269be7408"
+  integrity sha512-1ZVdlg/GakG5hW7K6XbHv5d36HUsHPHwxVv+fmZuGIzGXzjRIPIegOChatp3RfvAci44finN3quZFN1qMkTdWg==
   dependencies:
     "@mistralai/mistralai" "3.4.0"
 
