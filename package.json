@@ -153,7 +153,7 @@
   "dependencies": {
     "@commitlint/core": "^21.3.0",
     "@inquirer/prompts": "8.8.1",
-    "@langchain/anthropic": "^1.5.11",
+    "@langchain/anthropic": "^1.6.7",
     "@langchain/aws": "^1.5.3",
     "@langchain/classic": "1.0.32",
     "@langchain/core": "^1.5.1",
